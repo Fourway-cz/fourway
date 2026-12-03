@@ -641,6 +641,14 @@ public sealed class PostgresBulkImporter : IAsyncDisposable
             hasInfoBoard: hasInfoBoard,
             hasLighting: hasLighting);
 
+        var flexibleMatchId = await TryResolveStopWithFlexibleDistrictAsync(
+            stop.Municipality, stop.MunicipalityPart, stop.LocalityDetail,
+            stop.DistrictCode, stop.CountryCode, conn, tx, ct);
+        if (flexibleMatchId.HasValue)
+        {
+            return flexibleMatchId.Value;
+        }
+
         await using var cmd = new NpgsqlCommand(
             """
             INSERT INTO stops (
@@ -683,6 +691,124 @@ public sealed class PostgresBulkImporter : IAsyncDisposable
         }
 
         return stop.Id;
+    }
+
+    /// <summary>
+    /// Zkusí najít existující zastávku, která se shoduje ve všech deduplicačních
+    /// polích, kde <c>district_code</c> je benevolentní (<c>--</c> = neznámý
+    /// okres) a kde <c>municipality_part</c> / <c>locality_detail</c> se berou
+    /// jako neuspořádaná dvojice — zdroje si občas prohodí, do kterého pole
+    /// kvalifikátor patří.
+    /// </summary>
+    /// <returns>
+    /// Id existující zastávky, pokud je shoda jednoznačná. Pokud je v databázi
+    /// zastávka bez okresu a nová zastávka okres má, doplní se okres u existujícího
+    /// řádku. Při nejednoznačné shodě (více různých okresů) vrátí
+    /// <see langword="null"/> a zastávka se vloží jako nová.
+    /// </returns>
+    private async Task<Guid?> TryResolveStopWithFlexibleDistrictAsync(
+        string municipality,
+        string? municipalityPart,
+        string? localityDetail,
+        string districtCode,
+        string countryCode,
+        NpgsqlConnection conn,
+        NpgsqlTransaction tx,
+        CancellationToken ct)
+    {
+        var candidates = new List<(Guid Id, string DistrictCode, bool ExactOrientation)>();
+
+        await using (var cmd = new NpgsqlCommand(
+            """
+            SELECT id, district_code,
+                   (municipality_part_normalized = coalesce(f_unaccent(lower(btrim($2))), '')
+                    AND locality_detail_normalized = coalesce(f_unaccent(lower(btrim($3))), '')) AS exact_orientation
+            FROM stops
+            WHERE municipality_normalized = coalesce(f_unaccent(lower(btrim($1))), '')
+              AND country_code = $4
+              AND (district_code = $5 OR district_code = '--' OR $5 = '--')
+              AND (
+                  (municipality_part_normalized = coalesce(f_unaccent(lower(btrim($2))), '')
+                   AND locality_detail_normalized = coalesce(f_unaccent(lower(btrim($3))), ''))
+                  OR
+                  (municipality_part_normalized = coalesce(f_unaccent(lower(btrim($3))), '')
+                   AND locality_detail_normalized = coalesce(f_unaccent(lower(btrim($2))), ''))
+              );
+            """, conn, tx))
+        {
+            cmd.Parameters.AddWithValue(municipality);
+            cmd.Parameters.AddWithValue((object?)municipalityPart ?? DBNull.Value);
+            cmd.Parameters.AddWithValue((object?)localityDetail ?? DBNull.Value);
+            cmd.Parameters.AddWithValue(countryCode);
+            cmd.Parameters.AddWithValue(districtCode);
+
+            await using var reader = await cmd.ExecuteReaderAsync(ct);
+            while (await reader.ReadAsync(ct))
+            {
+                candidates.Add((reader.GetGuid(0), reader.GetString(1), reader.GetBoolean(2)));
+            }
+        }
+
+        if (candidates.Count == 0)
+        {
+            return null;
+        }
+
+        if (districtCode != "--")
+        {
+            var exactDistrict = candidates
+                .Where(c => c.DistrictCode == districtCode)
+                .OrderBy(c => c.ExactOrientation ? 0 : 1)
+                .ToList();
+
+            if (exactDistrict.Count > 0)
+            {
+                return exactDistrict[0].Id;
+            }
+
+            if (candidates.Count != 1)
+            {
+                return null;
+            }
+
+            var candidate = candidates[0];
+
+            await using (var updateCmd = new NpgsqlCommand(
+                "UPDATE stops SET district_code = $1 WHERE id = $2;", conn, tx))
+            {
+                updateCmd.Parameters.AddWithValue(districtCode);
+                updateCmd.Parameters.AddWithValue(candidate.Id);
+                await updateCmd.ExecuteNonQueryAsync(ct);
+            }
+
+            _logger.LogDebug(
+                "Zastávka {Municipality} ({LocalityDetail}): doplněn district_code '{DistrictCode}' k existujícímu řádku {StopId}.",
+                municipality,
+                localityDetail,
+                districtCode,
+                candidate.Id);
+
+            return candidate.Id;
+        }
+
+        var realDistricts = candidates
+            .Select(c => c.DistrictCode)
+            .Where(d => d != "--")
+            .Distinct()
+            .ToList();
+
+        if (realDistricts.Count > 1)
+        {
+            var unknownDistrict = candidates.FirstOrDefault(c => c.DistrictCode == "--");
+            return unknownDistrict.Id != Guid.Empty ? unknownDistrict.Id : null;
+        }
+
+        var best = candidates
+            .OrderBy(c => c.DistrictCode == "--" ? 1 : 0)
+            .ThenBy(c => c.ExactOrientation ? 0 : 1)
+            .First();
+
+        return best.Id;
     }
 
     private async Task<Guid> ResolveServiceAsync(
