@@ -99,7 +99,8 @@ try
 
     await using var bulkImporter = new PostgresBulkImporter(
         connectionString ?? "Host=localhost;Database=dummy",
-        loggerFactory.CreateLogger<PostgresBulkImporter>());
+        loggerFactory.CreateLogger<PostgresBulkImporter>(),
+        new StopResolver(loggerFactory.CreateLogger<StopResolver>()));
     var orchestrator = new JdfImportOrchestrator(
         bulkImporter,
         options,
