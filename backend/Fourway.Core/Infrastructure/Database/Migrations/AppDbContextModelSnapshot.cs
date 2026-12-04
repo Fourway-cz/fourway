@@ -223,21 +223,25 @@ namespace Fourway.Core.Infrastructure.Database.Migrations
                         .HasColumnType("character varying(128)")
                         .HasColumnName("file_hash");
 
+                    b.Property<Guid?>("ImportRunId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("import_run_id");
+
                     b.Property<DateTimeOffset>("ImportedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("imported_at");
-
-                    b.Property<string>("JdfVersion")
-                        .IsRequired()
-                        .HasMaxLength(10)
-                        .HasColumnType("character varying(10)")
-                        .HasColumnName("jdf_version");
 
                     b.Property<string>("SourcePath")
                         .IsRequired()
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
                         .HasColumnName("source_path");
+
+                    b.Property<string>("SourceVersion")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("source_version");
 
                     b.HasKey("Id")
                         .HasName("pk_import_batches");
@@ -246,7 +250,69 @@ namespace Fourway.Core.Infrastructure.Database.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_import_batches_file_hash");
 
+                    b.HasIndex("ImportRunId")
+                        .HasDatabaseName("ix_import_batches_import_run_id");
+
                     b.ToTable("import_batches", (string)null);
+                });
+
+            modelBuilder.Entity("Fourway.Core.Models.ImportRun", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("CompletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("completed_at");
+
+                    b.Property<string>("ErrorSummary")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("error_summary");
+
+                    b.Property<int>("FailedPackages")
+                        .HasColumnType("integer")
+                        .HasColumnName("failed_packages");
+
+                    b.Property<int>("ImportedPackages")
+                        .HasColumnType("integer")
+                        .HasColumnName("imported_packages");
+
+                    b.Property<int>("ProcessedPackages")
+                        .HasColumnType("integer")
+                        .HasColumnName("processed_packages");
+
+                    b.Property<int>("SkippedPackages")
+                        .HasColumnType("integer")
+                        .HasColumnName("skipped_packages");
+
+                    b.Property<string>("SourceName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("source_name");
+
+                    b.Property<DateTimeOffset>("StartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("started_at");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.HasKey("Id")
+                        .HasName("pk_import_runs");
+
+                    b.HasIndex("StartedAt")
+                        .HasDatabaseName("ix_import_runs_started_at");
+
+                    b.ToTable("import_runs", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_import_runs_status", "status IN ('running', 'succeeded', 'partial', 'failed')");
+                        });
                 });
 
             modelBuilder.Entity("Fourway.Core.Models.Route", b =>
@@ -586,6 +652,35 @@ namespace Fourway.Core.Infrastructure.Database.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Fourway.Core.Models.SourceEntityReference", b =>
+                {
+                    b.Property<Guid>("ImportBatchId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("import_batch_id");
+
+                    b.Property<string>("EntityType")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("entity_type");
+
+                    b.Property<string>("ExternalId")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("external_id");
+
+                    b.Property<Guid>("EntityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("entity_id");
+
+                    b.HasKey("ImportBatchId", "EntityType", "ExternalId")
+                        .HasName("pk_source_entity_refs");
+
+                    b.HasIndex("EntityType", "EntityId")
+                        .HasDatabaseName("ix_source_entity_refs_entity_type_entity_id");
+
+                    b.ToTable("source_entity_refs", (string)null);
+                });
+
             modelBuilder.Entity("Fourway.Core.Models.Stop", b =>
                 {
                     b.Property<Guid>("Id")
@@ -891,6 +986,15 @@ namespace Fourway.Core.Infrastructure.Database.Migrations
                         .HasConstraintName("fk_agency_branches_agencies_agency_id");
                 });
 
+            modelBuilder.Entity("Fourway.Core.Models.ImportBatch", b =>
+                {
+                    b.HasOne("Fourway.Core.Models.ImportRun", null)
+                        .WithMany()
+                        .HasForeignKey("ImportRunId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_import_batches_import_runs_import_run_id");
+                });
+
             modelBuilder.Entity("Fourway.Core.Models.Route", b =>
                 {
                     b.HasOne("Fourway.Core.Models.Agency", null)
@@ -970,6 +1074,16 @@ namespace Fourway.Core.Infrastructure.Database.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_service_patterns_services_service_id");
+                });
+
+            modelBuilder.Entity("Fourway.Core.Models.SourceEntityReference", b =>
+                {
+                    b.HasOne("Fourway.Core.Models.ImportBatch", null)
+                        .WithMany()
+                        .HasForeignKey("ImportBatchId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_source_entity_refs_import_batches_import_batch_id");
                 });
 
             modelBuilder.Entity("Fourway.Core.Models.StopSourceRef", b =>

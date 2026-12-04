@@ -1,6 +1,6 @@
 using Microsoft.Extensions.Logging;
 
-namespace Fourway.Import.Extraction;
+namespace Fourway.Import.Sources.Jdf;
 
 public sealed class JdfArchiveDownloader
 {

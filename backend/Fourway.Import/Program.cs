@@ -1,8 +1,7 @@
-using System.Diagnostics;
 using Fourway.Import.Configuration;
-using Fourway.Import.Extraction;
-using Fourway.Import.Services;
-using Fourway.Import.Storage;
+using Fourway.Import.Persistence;
+using Fourway.Import.Pipeline;
+using Fourway.Import.Sources.Jdf;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 
@@ -70,33 +69,16 @@ if (string.IsNullOrWhiteSpace(connectionString) && !options.DryRun)
     return 1;
 }
 
-string? downloadedTempFile = null;
-var archivePath = options.LocalZipPath;
+using var cancellationSource = new CancellationTokenSource();
+ConsoleCancelEventHandler cancelHandler = (_, eventArgs) =>
+{
+    eventArgs.Cancel = true;
+    cancellationSource.Cancel();
+};
+Console.CancelKeyPress += cancelHandler;
 
 try
 {
-    if (string.IsNullOrWhiteSpace(archivePath) || !File.Exists(archivePath))
-    {
-        var tempDir = options.TempDirectory ?? Path.GetTempPath();
-        downloadedTempFile = Path.Combine(tempDir, $"jdf_{Guid.NewGuid():N}.zip");
-
-        var downloader = new JdfArchiveDownloader(loggerFactory.CreateLogger<JdfArchiveDownloader>());
-        var downloadSw = Stopwatch.StartNew();
-        archivePath = await downloader.DownloadAsync(options.JdfUrl, downloadedTempFile);
-        downloadSw.Stop();
-        logger.LogInformation("Stahování trvalo {ElapsedSeconds:F1} s.", downloadSw.Elapsed.TotalSeconds);
-    }
-    else
-    {
-        logger.LogInformation("Používám lokální archiv: {ArchivePath}", archivePath);
-    }
-
-    if (!File.Exists(archivePath))
-    {
-        logger.LogError("Archiv {ArchivePath} neexistuje.", archivePath);
-        return 1;
-    }
-
     await using var bulkImporter = new PostgresBulkImporter(
         connectionString ?? "Host=localhost;Database=dummy",
         loggerFactory.CreateLogger<PostgresBulkImporter>(),
@@ -105,10 +87,21 @@ try
         bulkImporter,
         options,
         loggerFactory.CreateLogger<JdfImportOrchestrator>());
+    var source = new JdfImportSource(
+        options,
+        new JdfArchiveDownloader(loggerFactory.CreateLogger<JdfArchiveDownloader>()),
+        orchestrator,
+        loggerFactory.CreateLogger<JdfImportSource>());
+    var coordinator = new ImportCoordinator(
+        [source],
+        loggerFactory.CreateLogger<ImportCoordinator>());
 
-    await orchestrator.RunAsync(archivePath);
-
-    return 0;
+    return await coordinator.RunAsync(cancellationSource.Token) ? 0 : 1;
+}
+catch (OperationCanceledException) when (cancellationSource.IsCancellationRequested)
+{
+    logger.LogWarning("Import byl přerušen.");
+    return 130;
 }
 catch (Exception ex)
 {
@@ -117,18 +110,7 @@ catch (Exception ex)
 }
 finally
 {
-    if (downloadedTempFile is not null && File.Exists(downloadedTempFile))
-    {
-        try
-        {
-            File.Delete(downloadedTempFile);
-            logger.LogInformation("Dočasný archiv byl smazán.");
-        }
-        catch (Exception ex)
-        {
-            logger.LogWarning(ex, "Dočasný archiv {ArchivePath} se nepodařilo smazat.", downloadedTempFile);
-        }
-    }
+    Console.CancelKeyPress -= cancelHandler;
 }
 
 static IConfiguration LoadAppSettings()

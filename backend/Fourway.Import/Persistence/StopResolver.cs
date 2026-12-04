@@ -1,15 +1,14 @@
-using System.Text.RegularExpressions;
 using Fourway.Core.Models;
-using Fourway.Import.Parsing.Models;
+using Fourway.Import.Normalization;
 using Microsoft.Extensions.Logging;
 using Npgsql;
 using NpgsqlTypes;
 
-namespace Fourway.Import.Storage;
+namespace Fourway.Import.Persistence;
 
 /// <summary>
-/// Řeší identitu zastávky: normalizuje vstupní data ze zdroje a pokouší se
-/// napárovat na existující řádek v <c>stops</c>, než se vytvoří nový.
+/// Řeší identitu normalizované zastávky a napáruje ji na existující řádek
+/// v <c>stops</c>, nebo vytvoří nový.
 /// </summary>
 /// <remarks>
 /// Deduplikační cascade (od nejpřísnějšího ke nejbenevolentnějšímu):
@@ -28,57 +27,34 @@ public sealed class StopResolver
 {
     private readonly ILogger<StopResolver> _logger;
 
-    /// <summary>
-    /// Okrsek zapsaný za názvem obce, např. "Hradec Králové [HK]".
-    /// </summary>
-    private static readonly Regex DistrictSuffixRegex = new(
-        @"\s*\[\s*([A-Za-z0-9]{2})\s*\]\s*$",
-        RegexOptions.Compiled);
-
     public StopResolver(ILogger<StopResolver> logger)
     {
         _logger = logger;
     }
 
     /// <summary>
-    /// Najde nebo vytvoří zastávku pro surový JDF záznam a vrátí její id.
+    /// Najde nebo vytvoří zastávku podle normalizovaného vstupu a vrátí její id.
     /// Musí běžet uvnitř otevřené transakce.
     /// </summary>
     public async Task<Guid> ResolveAsync(
-        RawZastavka raw,
+        NormalizedStop normalized,
         NpgsqlConnection conn,
         NpgsqlTransaction tx,
         CancellationToken ct)
     {
-        var municipality = NormalizeMunicipality(raw.NazevObce, out var districtFromName);
-
-        var district = DeriveDistrict(raw.Okres);
-        if (district == "--" && districtFromName is not null)
-        {
-            district = districtFromName;
-        }
-
-        var country = NormalizeCountryCode(raw.Stat);
-
-        var hasPlatform = raw.PevneKody.Contains(15);
-        var wheelchair = raw.PevneKody.Contains((int)FixedCode.WheelchairAccessible);
-        var hasShelter = raw.PevneKody.Contains(16);
-        var hasInfoBoard = raw.PevneKody.Contains(17);
-        var hasLighting = raw.PevneKody.Contains(19);
-
         var stop = new Stop(
-            municipality: municipality,
-            municipalityPart: raw.CastObce,
-            localityDetail: raw.BlizsiUrceni,
-            districtCode: district,
-            countryCode: country,
+            municipality: normalized.Municipality,
+            municipalityPart: normalized.MunicipalityPart,
+            localityDetail: normalized.LocalityDetail,
+            districtCode: normalized.DistrictCode,
+            countryCode: normalized.CountryCode,
             location: null,
             locationSource: null,
-            hasPlatform: hasPlatform,
-            wheelchairAccessible: wheelchair,
-            hasShelter: hasShelter,
-            hasInfoBoard: hasInfoBoard,
-            hasLighting: hasLighting);
+            hasPlatform: normalized.HasPlatform,
+            wheelchairAccessible: normalized.WheelchairAccessible,
+            hasShelter: normalized.HasShelter,
+            hasInfoBoard: normalized.HasInfoBoard,
+            hasLighting: normalized.HasLighting);
 
         var flexibleMatchId = await TryResolveExistingAsync(
             stop.Municipality, stop.MunicipalityPart, stop.LocalityDetail,
@@ -122,30 +98,6 @@ public sealed class StopResolver
         }
 
         return stop.Id;
-    }
-
-    /// <summary>
-    /// Odstraní z názvu obce trailing suffix s kódem ("[HK]") a vrátí vyčištěný
-    /// název. Kód je vypsán do <paramref name="districtFromName"/>.
-    /// </summary>
-    private static string NormalizeMunicipality(string municipality, out string? districtFromName)
-    {
-        districtFromName = null;
-        var trimmed = municipality.Trim();
-        var match = DistrictSuffixRegex.Match(trimmed);
-        if (match.Success)
-        {
-            districtFromName = match.Groups[1].Value.ToUpperInvariant();
-            trimmed = trimmed[..match.Index].TrimEnd();
-        }
-
-        return string.IsNullOrWhiteSpace(trimmed) ? municipality : trimmed;
-    }
-
-    private static string DeriveDistrict(string? okres)
-    {
-        var district = (okres?.Length > 2 ? okres[..2] : okres)?.Trim().ToUpperInvariant();
-        return string.IsNullOrWhiteSpace(district) ? "--" : district;
     }
 
     /// <summary>
@@ -266,31 +218,4 @@ public sealed class StopResolver
         return best.Id;
     }
 
-    private static string NormalizeCountryCode(string? stat)
-    {
-        var code = stat?.Trim().ToUpperInvariant();
-        if (string.IsNullOrEmpty(code))
-        {
-            return "CZ";
-        }
-
-        return code switch
-        {
-            "A" => "AT",
-            "B" => "BE",
-            "D" => "DE",
-            "E" => "ES",
-            "F" => "FR",
-            "H" => "HU",
-            "I" => "IT",
-            "L" => "LU",
-            "N" => "NO",
-            "S" => "SE",
-            "BIH" => "BA",
-            "SLO" => "SI",
-            "SRB" => "RS",
-            _ when code.Length == 2 => code,
-            _ => "XX"
-        };
-    }
 }

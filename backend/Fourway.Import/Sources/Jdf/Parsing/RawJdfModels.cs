@@ -1,4 +1,4 @@
-namespace Fourway.Import.Parsing.Models;
+namespace Fourway.Import.Sources.Jdf.Parsing;
 
 public sealed record RawVerzeJdf(
     string CisloVerze,
@@ -17,6 +17,7 @@ public sealed record RawDopravce(
     string? TelefonPredvolba,
     string? Telefon1,
     string? Telefon2,
+    string? Fax,
     string? Email,
     string? Web,
     int CisloDopravce);

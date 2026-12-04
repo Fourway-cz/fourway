@@ -15,7 +15,7 @@ Celý proces probíhá v následujících krocích:
                   |
              [3. Načtení známých FileHash z DB do paměti (HashSet)]
                   |
-             [4. Iterace přes vnitřní ZIPy]
+             [4. Založení import_runs a iterace přes vnitřní ZIPy]
              /                          \
    (Hash v DB existuje)        (Hash v DB není - nový/změněný)
             |                                    |
@@ -27,8 +27,16 @@ Celý proces probíhá v následujících krocích:
                                                  |
                                 [NpgsqlBinaryImporter: PostgreSQL COPY]
                                                  |
-                                [Uložení hashe do import_batches]
+                                [Uložení hashe + source_entity_refs do import_batches]
 ```
+
+Importér zůstává jedním spustitelným projektem. `Pipeline/ImportCoordinator` řídí zdroje, `Sources/Jdf` obsahuje JDF downloader a parser, `Normalization` převádí zdrojové kódy na společné záznamy a `Persistence` obsluhuje SQL/Npgsql `COPY`. `Validation` ověřuje tvar a konzistenci balíčku před zápisem. Nový formát se přidá jako další adaptér v `Sources`, nikoli jako nový proces nebo nový projekt. Kanonické entity, EF konfigurace a migrace zůstávají ve `Fourway.Core`.
+
+Každý běh JDF je zaznamenán v `import_runs`; úspěšně zpracované ZIPy mají záznam v `import_batches` a mapování zdrojových identifikátorů na kanonické dopravce, zastávky, linky a spoje v `source_entity_refs`. Starší `stop_source_refs` zůstává kvůli kompatibilitě zachováno.
+
+Chyba některého vnitřního ZIPu znamená částečný/neúspěšný výsledek a nenulový exit code. Cron tak pozná selhání i tehdy, když importer dokončí zpracování ostatních balíčků. Vnější archiv bez vnitřních ZIPů a balíček, který neobsahuje právě jednu platnou linku, se považují za chybný vstup.
+
+Před prvním spuštěním po nasazení musí být aplikované databázové migrace (běžně je aplikuje start `Fourway.Core` API). Importér migrace automaticky nespouští.
 
 ---
 
@@ -39,7 +47,7 @@ JDF data pro celou ČR obsahují ~13 000 linek, stovky tisíc spojů a **3 až 8
 - **Problém EF Core:** EF Core Change Tracker by musel sledovat miliony objektů v paměti. To způsobuje vysokou spotřebu RAM (jednotky GB), zahlcení Garbage Collectoru a pomalé vkládání (parsování tisíců SQL `INSERT` příkazů trvá hodiny).
 - **Řešení s `NpgsqlBinaryImporter`:** Využíváme nativní protokol PostgreSQL `COPY ... FROM STDIN (FORMAT BINARY)`. Data se streamují přímo ze socketu do tabulek rychlostí **150 000 – 500 000 řádků/s** bez nutnosti parsovat SQL text a bez alokací paměti.
 
-Úryvek kódu pro streaming časů zastavení (`PostgresBulkImporter.cs`):
+Úryvek kódu pro streaming časů zastavení (`Persistence/PostgresBulkImporter.cs`):
 ```csharp
 await using var stWriter = await conn.BeginBinaryImportAsync(
     """
@@ -91,6 +99,7 @@ JDF soubory používají specifický formát:
 ### D. Deduplikace zastávek a kalendářů
 - **Zastávky (`Stop`):** Databáze udržuje normalizované tvary (`municipality_normalized`, `locality_detail_normalized` atd.) spočítané funkcí `f_unaccent(lower(btrim(...)))` s unikátním indexem. Importér při prvním výskytu zastávku vloží pomocí `ON CONFLICT (...) DO UPDATE ... RETURNING id`, čímž získá kanonické `StopId` a uloží si ho do in-memory cache pro další výskyty.
 - **Kalendáře (`Service`):** Třída `CalendarService` analyzuje časové kódy (`Caskody.txt`) a pevné kódy (`1` = pracovní dny, `2` = neděle), vytvoří vzory a výjimky a spočítá deterministický `RuleHash`. Pokud identický kalendář v DB již existuje, použije se jeho ID.
+- **Původ dat:** `source_entity_refs` ukládá mapování identifikátorů uvnitř jedné importní dávky. Je to základ pro další zdroje; pravidla slučování zůstávají explicitní a identifikátory zdrojů nejsou samy o sobě považovány za globální identitu entity.
 
 ---
 
@@ -142,4 +151,4 @@ ConnectionStrings__DefaultConnection=Host=dokploy-postgres;Database=fourway;User
 - Projde ~13 000 souborů, porovná hashe s tabulkou `import_batches`.
 - Změněné a nové linky zapíše přímo přes PostgreSQL binary protocol do databáze.
 - Smaže dočasný zip soubor.
-- Kontejner korektně skončí s návratovým kódem `0`. Dokploy zaznamená úspěšný běh.
+- Při bezchybném běhu skončí návratovým kódem `0`; při chybách balíčků nebo fatální chybě vrátí nenulový kód. Výsledek běhu je také uložen v `import_runs`.

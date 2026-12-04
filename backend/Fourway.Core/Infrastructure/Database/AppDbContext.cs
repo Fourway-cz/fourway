@@ -12,6 +12,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
 
     public DbSet<Example> Examples => Set<Example>();
     public DbSet<ImportBatch> ImportBatches => Set<ImportBatch>();
+    public DbSet<ImportRun> ImportRuns => Set<ImportRun>();
+    public DbSet<SourceEntityReference> SourceEntityReferences => Set<SourceEntityReference>();
     public DbSet<Agency> Agencies => Set<Agency>();
     public DbSet<Route> Routes => Set<Route>();
     public DbSet<IdsSystem> IdsSystems => Set<IdsSystem>();

@@ -24,13 +24,18 @@ public sealed class ImportBatchConfiguration : IEntityTypeConfiguration<ImportBa
             .HasMaxLength(ImportBatch.FileHashMaxLength)
             .IsRequired();
 
-        builder.Property(x => x.JdfVersion)
-            .HasMaxLength(ImportBatch.JdfVersionMaxLength)
+        builder.Property(x => x.SourceVersion)
+            .HasMaxLength(ImportBatch.SourceVersionMaxLength)
             .IsRequired();
 
         builder.Property(x => x.ExportedOn);
         builder.Property(x => x.ImportedAt).IsRequired();
 
         builder.HasIndex(x => x.FileHash).IsUnique();
+
+        builder.HasOne<ImportRun>()
+            .WithMany()
+            .HasForeignKey(x => x.ImportRunId)
+            .OnDelete(DeleteBehavior.Restrict);
     }
 }
