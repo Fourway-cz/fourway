@@ -7,4 +7,5 @@ public sealed record NormalizedTrip(
     Service Service,
     NormalizedTripFeatures Features,
     int SkippedPassThroughStopTimes,
-    IReadOnlyList<NormalizedStopTime> StopTimes);
+    IReadOnlyList<NormalizedStopTime> StopTimes,
+    string? ExternalId = null);

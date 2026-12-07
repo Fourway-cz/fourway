@@ -1,13 +1,17 @@
 using Microsoft.Extensions.Logging;
 
-namespace Fourway.Import.Sources.Jdf;
+namespace Fourway.Import.Sources.Common;
 
-public sealed class JdfArchiveDownloader
+/// <summary>
+/// Stahuje archivní soubor (ZIP) z HTTP(S) URL do dočasného souboru.
+/// Sdílené pro všechny importní zdroje (JDF, GTFS, ...).
+/// </summary>
+public sealed class HttpArchiveDownloader
 {
     private readonly HttpClient _httpClient;
-    private readonly ILogger<JdfArchiveDownloader> _logger;
+    private readonly ILogger<HttpArchiveDownloader> _logger;
 
-    public JdfArchiveDownloader(ILogger<JdfArchiveDownloader> logger, HttpClient? httpClient = null)
+    public HttpArchiveDownloader(ILogger<HttpArchiveDownloader> logger, HttpClient? httpClient = null)
     {
         _logger = logger;
         _httpClient = httpClient ?? new HttpClient

@@ -10,7 +10,7 @@ namespace Fourway.Core.Models;
 public sealed class RouteIdsInfo
 {
     /// <summary>Maximální délka veřejného čísla linky.</summary>
-    public const int PublicNumberMaxLength = 20;
+    public const int PublicNumberMaxLength = Route.PublicNumberMaxLength;
 
     /// <summary>Identifikátor záznamu.</summary>
     public Guid Id { get; private set; }

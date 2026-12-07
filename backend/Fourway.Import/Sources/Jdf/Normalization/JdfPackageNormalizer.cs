@@ -13,7 +13,11 @@ public sealed class JdfPackageNormalizer
     {
         JdfPackageValidator.Validate(package);
 
-        var route = JdfNormalizer.NormalizeRoute(package.Linky[0]);
+        var hradecStopNames = JdfNormalizer.IsHradecKralovePackage(package);
+        var route = JdfNormalizer.NormalizeRoute(package.Linky[0]) with
+        {
+            PublicNumber = JdfNormalizer.ResolvePublicNumber(package, package.Linky[0])
+        };
         var agencies = package.Dopravci.Select(NormalizeAgency).ToList();
         if (agencies.All(agency => agency.SourceBranchNumber != route.AgencyBranchNumber))
         {
@@ -104,7 +108,7 @@ public sealed class JdfPackageNormalizer
             package.Zastavky
                 .Select(stop => new NormalizedSourceStop(
                     stop.CisloZastavky,
-                    JdfNormalizer.NormalizeStop(stop)))
+                    JdfNormalizer.NormalizeStop(stop, hradecStopNames)))
                 .ToArray(),
             routeStops,
             trips,
@@ -114,7 +118,8 @@ public sealed class JdfPackageNormalizer
                     info.OznaceniLinky,
                     info.PriznakIntegrace))
                 .ToArray(),
-            package.Zasspoje.Count);
+            package.Zasspoje.Count,
+            AllowPublicRouteMatch: route.PublicNumber is not null);
     }
 
     private static NormalizedAgency NormalizeAgency(RawDopravce raw)

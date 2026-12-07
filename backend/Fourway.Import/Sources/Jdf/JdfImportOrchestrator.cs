@@ -33,22 +33,6 @@ public sealed class JdfImportOrchestrator
         var sw = Stopwatch.StartNew();
         _logger.LogInformation("Inicializuji import z archivu: {ArchivePath}", outerZipPath);
 
-        if (!_options.DryRun)
-        {
-            if (_options.ResetDatabase)
-            {
-                _logger.LogInformation("Mažu databázi (--reset)...");
-                await _bulkImporter.ResetDatabaseAsync(ct);
-                _logger.LogInformation("Databáze vyprázdněna.");
-            }
-
-            await _bulkImporter.InitializeAsync(ct);
-        }
-        else
-        {
-            _logger.LogInformation("[DRY-RUN] Režim simulace aktivní (databáze se neotevírá).");
-        }
-
         Guid? importRunId = null;
         if (!_options.DryRun)
         {

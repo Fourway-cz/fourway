@@ -36,6 +36,8 @@ public sealed class RouteConfiguration : IEntityTypeConfiguration<Route>
         builder.Property(x => x.Name)
             .HasMaxLength(Route.NameMaxLength)
             .IsRequired();
+        builder.Property(x => x.PublicNumber)
+            .HasMaxLength(Route.PublicNumberMaxLength);
         builder.Property(x => x.LineType).IsRequired();
         builder.Property(x => x.VehicleMode).IsRequired();
         builder.Property(x => x.GtfsRouteType);

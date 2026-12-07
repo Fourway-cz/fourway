@@ -21,6 +21,9 @@ public sealed class Route
     /// <summary>Maximální délka názvu schvalujícího orgánu.</summary>
     public const int ApprovingAuthorityMaxLength = 200;
 
+    /// <summary>Maximální délka veřejného čísla linky.</summary>
+    public const int PublicNumberMaxLength = 20;
+
     /// <summary>Identifikátor linky.</summary>
     public Guid Id { get; private set; }
 
@@ -58,6 +61,16 @@ public sealed class Route
     /// Textový popis trasy linky z pole <c>NazevLinky</c>.
     /// </summary>
     public string Name { get; private set; } = null!;
+
+    /// <summary>
+    /// Veřejné číslo linky, které se zobrazuje cestujícím (např. <c>9</c>).
+    /// </summary>
+    /// <remarks>
+    /// Na rozdíl od <see cref="LicenseNumber"/> nejde o licenční číslo, ale
+    /// o označení linky v jízdním řádu. Může být <see langword="null"/>,
+    /// pokud ho zdroj neuvádí.
+    /// </remarks>
+    public string? PublicNumber { get; private set; }
 
     /// <summary>
     /// Druh linky.
@@ -125,7 +138,8 @@ public sealed class Route
         string? licenseRef = null,
         DateOnly? licenseValidFrom = null,
         DateOnly? licenseValidTo = null,
-        string? approvingAuthority = null)
+        string? approvingAuthority = null,
+        string? publicNumber = null)
     {
         Id = Guid.CreateVersion7();
         LicenseNumber = DomainValidation.Required(
@@ -138,6 +152,10 @@ public sealed class Route
         ImportBatchId = importBatchId;
         AgencyId = agencyId;
         Name = DomainValidation.Required(name, nameof(name), NameMaxLength);
+        PublicNumber = DomainValidation.Optional(
+            publicNumber,
+            nameof(publicNumber),
+            PublicNumberMaxLength);
         LineType = lineType;
         VehicleMode = vehicleMode;
         GtfsRouteType = gtfsRouteType is null

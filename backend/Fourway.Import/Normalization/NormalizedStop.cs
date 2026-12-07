@@ -10,4 +10,7 @@ public sealed record NormalizedStop(
     bool WheelchairAccessible,
     bool HasShelter,
     bool HasInfoBoard,
-    bool HasLighting);
+    bool HasLighting,
+    double? Latitude = null,
+    double? Longitude = null,
+    string? LocationSource = null);

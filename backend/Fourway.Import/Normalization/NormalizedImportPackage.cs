@@ -12,4 +12,5 @@ public sealed record NormalizedImportPackage(
     IReadOnlyList<NormalizedRouteStop> RouteStops,
     IReadOnlyList<NormalizedTrip> Trips,
     IReadOnlyList<NormalizedRouteIdsInfo> RouteIdsInfo,
-    int SourceStopTimeCount);
+    int SourceStopTimeCount,
+    bool AllowPublicRouteMatch = false);

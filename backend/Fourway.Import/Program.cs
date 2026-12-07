@@ -1,6 +1,8 @@
 using Fourway.Import.Configuration;
 using Fourway.Import.Persistence;
 using Fourway.Import.Pipeline;
+using Fourway.Import.Sources.Common;
+using Fourway.Import.Sources.Gtfs;
 using Fourway.Import.Sources.Jdf;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
@@ -34,6 +36,21 @@ for (var i = 0; i < args.Length; i++)
     else if (arg.Equals("--url", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length)
     {
         options.JdfUrl = args[++i];
+    }
+    else if (arg.Equals("--sources", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length)
+    {
+        options.Sources = args[++i]
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(s => s.ToLowerInvariant())
+            .ToArray();
+    }
+    else if (arg.Equals("--gtfs-file", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length)
+    {
+        options.GtfsArchivePath = args[++i];
+    }
+    else if (arg.Equals("--gtfs-url", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length)
+    {
+        options.GtfsUrl = args[++i];
     }
     else if (arg.Equals("--connection-string", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length)
     {
@@ -83,17 +100,45 @@ try
         connectionString ?? "Host=localhost;Database=dummy",
         loggerFactory.CreateLogger<PostgresBulkImporter>(),
         new StopResolver(loggerFactory.CreateLogger<StopResolver>()));
-    var orchestrator = new JdfImportOrchestrator(
+    var sources = new List<IImportSource>();
+    var httpDownloader = new HttpArchiveDownloader(loggerFactory.CreateLogger<HttpArchiveDownloader>());
+
+    if (options.Sources.Contains("jdf"))
+    {
+        var jdfOrchestrator = new JdfImportOrchestrator(
+            bulkImporter,
+            options,
+            loggerFactory.CreateLogger<JdfImportOrchestrator>());
+        sources.Add(new JdfImportSource(
+            options,
+            httpDownloader,
+            jdfOrchestrator,
+            loggerFactory.CreateLogger<JdfImportSource>()));
+    }
+
+    if (options.Sources.Contains("gtfs"))
+    {
+        var gtfsOrchestrator = new GtfsImportOrchestrator(
+            bulkImporter,
+            options,
+            loggerFactory.CreateLogger<GtfsImportOrchestrator>());
+        sources.Add(new GtfsImportSource(
+            options,
+            httpDownloader,
+            gtfsOrchestrator,
+            loggerFactory.CreateLogger<GtfsImportSource>()));
+    }
+
+    if (sources.Count == 0)
+    {
+        logger.LogError("Nebyly vybrány žádné zdroje (--sources jdf,gtfs).");
+        return 1;
+    }
+
+    var coordinator = new ImportCoordinator(
+        sources,
         bulkImporter,
         options,
-        loggerFactory.CreateLogger<JdfImportOrchestrator>());
-    var source = new JdfImportSource(
-        options,
-        new JdfArchiveDownloader(loggerFactory.CreateLogger<JdfArchiveDownloader>()),
-        orchestrator,
-        loggerFactory.CreateLogger<JdfImportSource>());
-    var coordinator = new ImportCoordinator(
-        [source],
         loggerFactory.CreateLogger<ImportCoordinator>());
 
     return await coordinator.RunAsync(cancellationSource.Token) ? 0 : 1;
@@ -136,6 +181,9 @@ static void PrintUsage()
         Přepínače:
           --file <cesta>               Cesta k lokálnímu JDF.zip (přeskočí stahování ze sítě)
           --url <adresa>               Vlastní URL pro stažení JDF.zip
+          --sources <seznam>           Zdroj(e) k importu: jdf, gtfs (výchozí: jdf,gtfs)
+          --gtfs-file <cesta>          Cesta k lokálnímu GTFS zip archivu (přeskočí stahování)
+          --gtfs-url <adresa>          Vlastní URL pro stažení GTFS zip archivu
           --connection-string <conn>   Connection string k PostgreSQL
           --dry-run                    Pouze parsování a hashování, nezapisuje do databáze
           --reset                      Před importem vyprázdní databázi (TRUNCATE všech tabulek)

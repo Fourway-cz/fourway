@@ -371,6 +371,11 @@ namespace Fourway.Core.Infrastructure.Database.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("one_way");
 
+                    b.Property<string>("PublicNumber")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("public_number");
+
                     b.Property<DateOnly>("ValidFrom")
                         .HasColumnType("date")
                         .HasColumnName("valid_from");

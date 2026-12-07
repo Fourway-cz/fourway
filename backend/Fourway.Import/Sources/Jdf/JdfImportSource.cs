@@ -1,13 +1,14 @@
 using System.Diagnostics;
 using Fourway.Import.Configuration;
 using Fourway.Import.Pipeline;
+using Fourway.Import.Sources.Common;
 using Microsoft.Extensions.Logging;
 
 namespace Fourway.Import.Sources.Jdf;
 
 public sealed class JdfImportSource(
     ImportOptions options,
-    JdfArchiveDownloader downloader,
+    HttpArchiveDownloader downloader,
     JdfImportOrchestrator orchestrator,
     ILogger<JdfImportSource> logger) : IImportSource
 {

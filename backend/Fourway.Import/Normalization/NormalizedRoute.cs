@@ -16,4 +16,6 @@ public sealed record NormalizedRoute(
     DateOnly? LicenseValidTo,
     string? ApprovingAuthority,
     string? AgencyIco,
-    int AgencyBranchNumber);
+    int AgencyBranchNumber,
+    short? GtfsRouteType = null,
+    string? PublicNumber = null);

@@ -102,12 +102,13 @@ public class GetDepartures : Endpoint<GetDeparturesRequest, GetDeparturesRespons
     {
         var idsInfo = departure.IdsInfos.FirstOrDefault(i => i.FullyIntegrated)
             ?? departure.IdsInfos.FirstOrDefault();
+        var publicNumber = departure.Route.PublicNumber ?? idsInfo?.PublicNumber;
 
         return new DepartureResponse(
             departure.DepartureTime,
-            idsInfo?.PublicNumber ?? departure.Route.LicenseNumber,
+            publicNumber ?? departure.Route.LicenseNumber,
             departure.Route.LicenseNumber,
-            idsInfo?.PublicNumber,
+            publicNumber,
             departure.Route.Name,
             departure.Trip.TripNumber,
             departure.Trip.Direction,

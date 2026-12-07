@@ -59,11 +59,44 @@ public sealed class StopResolver
         var flexibleMatchId = await TryResolveExistingAsync(
             stop.Municipality, stop.MunicipalityPart, stop.LocalityDetail,
             stop.DistrictCode, stop.CountryCode, conn, tx, ct);
+        Guid stopId;
         if (flexibleMatchId.HasValue)
         {
-            return flexibleMatchId.Value;
+            stopId = flexibleMatchId.Value;
+        }
+        else
+        {
+            stopId = await InsertAsync(stop, conn, tx, ct);
         }
 
+        // Doplní souřadnice, pokud je zdroj zná a zastávka je ještě nemá
+        // (např. JDF neobsahuje polohu, GTFS ano).
+        if (normalized.Latitude is { } lat && normalized.Longitude is { } lon)
+        {
+            await using var locationCmd = new NpgsqlCommand(
+                """
+                UPDATE stops
+                SET location = ST_SetSRID(ST_MakePoint($1, $2), 4326)::geography,
+                    location_source = $3
+                WHERE id = $4 AND location IS NULL;
+                """, conn, tx);
+            locationCmd.Parameters.AddWithValue(lon);
+            locationCmd.Parameters.AddWithValue(lat);
+            locationCmd.Parameters.AddWithValue(
+                (object?)normalized.LocationSource ?? "GTFS");
+            locationCmd.Parameters.AddWithValue(stopId);
+            await locationCmd.ExecuteNonQueryAsync(ct);
+        }
+
+        return stopId;
+    }
+
+    private static async Task<Guid> InsertAsync(
+        Stop stop,
+        NpgsqlConnection conn,
+        NpgsqlTransaction tx,
+        CancellationToken ct)
+    {
         await using var cmd = new NpgsqlCommand(
             """
             INSERT INTO stops (

@@ -17,9 +17,10 @@ public static class JdfPackageValidator
             JdfNormalizer.NormalizeTripFeatures(trip);
         }
 
+        var hradecStopNames = JdfNormalizer.IsHradecKralovePackage(package);
         foreach (var stop in package.Zastavky)
         {
-            JdfNormalizer.NormalizeStop(stop);
+            JdfNormalizer.NormalizeStop(stop, hradecStopNames);
         }
 
         foreach (var stopTime in package.Zasspoje)

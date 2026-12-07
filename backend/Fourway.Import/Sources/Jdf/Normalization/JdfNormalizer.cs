@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Text;
 using System.Text.RegularExpressions;
 using Fourway.Core.Models;
 using Fourway.Import.Normalization;
@@ -7,9 +9,16 @@ namespace Fourway.Import.Sources.Jdf.Normalization;
 
 public static class JdfNormalizer
 {
+    /// <summary>IČO Dopravního podniku města Hradce Králové.</summary>
+    public const string DpmhkIco = "25267213";
+
     private static readonly Regex DistrictSuffixRegex = new(
         @"\s*\[\s*([A-Za-z0-9]{2})\s*\]\s*$",
         RegexOptions.Compiled);
+
+    private static readonly Regex LineDesignationRegex = new(
+        @"linka\s*:?\s*(?<number>[0-9]+[A-Za-zŠš]?)",
+        RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     public static NormalizedRoute NormalizeRoute(RawLinka raw) =>
         new(
@@ -28,7 +37,79 @@ public static class JdfNormalizer
             raw.IcDopravce,
             raw.CisloDopravce);
 
-    public static NormalizedStop NormalizeStop(RawZastavka raw)
+    /// <summary>
+    /// Zjišťuje, zda balíček patří dopravci MHD Hradce Králové, jehož
+    /// <c>Zastavky.txt</c> uchovává v <c>NazevObce</c> celý název zastávky
+    /// místo názvu obce.
+    /// </summary>
+    /// <remarks>
+    /// Detekce je záměrně úzká: nesmí chytit regionální linky jiných dopravců,
+    /// které jen projíždějí Hradcem Králové.
+    /// </remarks>
+    public static bool IsHradecKralovePackage(JdfPackage package) =>
+        package.Dopravci.Any(d =>
+            string.Equals(d.IcDopravce?.Trim(), DpmhkIco, StringComparison.Ordinal)) ||
+        package.Linky.Any(l =>
+            RemoveDiacritics(l.NazevLinky).StartsWith(
+                "MHD HRADEC KRALOVE",
+                StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>
+    /// Zjistí veřejné číslo linky. Primárně použije <c>LinExt.txt</c>,
+    /// pro linky DPMHK bez tohoto souboru ho odvodí z názvu linky
+    /// (např. <c>"MHD HRADEC KRÁLOVÉ linka: 9 ..."</c> → <c>"9"</c>).
+    /// </summary>
+    public static string? ResolvePublicNumber(JdfPackage package, RawLinka route)
+    {
+        var fromLinExt = package.LinExt
+            .Where(info =>
+                string.Equals(info.CisloLinky, route.CisloLinky, StringComparison.Ordinal) &&
+                info.RozliseniLinky == route.RozliseniLinky &&
+                !string.IsNullOrWhiteSpace(info.OznaceniLinky))
+            .Select(info => info.OznaceniLinky.Trim())
+            .FirstOrDefault();
+
+        if (!string.IsNullOrWhiteSpace(fromLinExt))
+        {
+            return LimitLength(fromLinExt, Route.PublicNumberMaxLength);
+        }
+
+        if (!IsHradecKralovePackage(package))
+        {
+            return null;
+        }
+
+        var withoutDiacritics = RemoveDiacritics(route.NazevLinky);
+        if (withoutDiacritics.Contains("vanocni trhy", StringComparison.OrdinalIgnoreCase))
+        {
+            return "VL";
+        }
+
+        var match = LineDesignationRegex.Match(route.NazevLinky);
+        return match.Success
+            ? LimitLength(match.Groups["number"].Value, Route.PublicNumberMaxLength)
+            : null;
+    }
+
+    private static string LimitLength(string value, int maxLength) =>
+        value.Length <= maxLength ? value : value[..maxLength];
+
+    private static string RemoveDiacritics(string value)
+    {
+        var decomposed = value.Normalize(NormalizationForm.FormD);
+        var builder = new StringBuilder(decomposed.Length);
+        foreach (var c in decomposed)
+        {
+            if (char.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark)
+            {
+                builder.Append(c);
+            }
+        }
+
+        return builder.ToString();
+    }
+
+    public static NormalizedStop NormalizeStop(RawZastavka raw, bool hradecStopNames = false)
     {
         var municipality = NormalizeMunicipality(raw.NazevObce, out var districtFromName);
         var district = DeriveDistrict(raw.Okres);
@@ -37,10 +118,27 @@ public static class JdfNormalizer
             district = districtFromName;
         }
 
+        string? municipalityPart = raw.CastObce;
+        string? localityDetail = raw.BlizsiUrceni;
+
+        // Oprava JDF specifika DPMHK: v NazevObce je celý název zastávky
+        // a CastObce/BlizsiUrceni jsou prázdné. Název rozparsujeme do
+        // obce / části / lokality.
+        if (hradecStopNames &&
+            string.IsNullOrWhiteSpace(raw.CastObce) &&
+            string.IsNullOrWhiteSpace(raw.BlizsiUrceni))
+        {
+            var parsed = StopNameParser.ParseHradecKralove(raw.NazevObce);
+            municipality = parsed.Municipality;
+            municipalityPart = parsed.MunicipalityPart;
+            localityDetail = parsed.LocalityDetail;
+            district = StopNameParser.HradecDistrictCode;
+        }
+
         return new NormalizedStop(
             municipality,
-            raw.CastObce,
-            raw.BlizsiUrceni,
+            municipalityPart,
+            localityDetail,
             district,
             NormalizeCountryCode(raw.Stat),
             raw.PevneKody.Contains(15),
