@@ -2,25 +2,47 @@
 Fourway je moderní open-source aplikace pro vyhledávání spojů veřejné dopravy. Projekt vzniká v rámci projektových dnů na [Kyberně](https://kyberna.cz/) jako projekt 40 ve školním roce 2026/27.
 
 ## Struktura repozitáře
-Takhle nějak bude vypadat struktura repozitáře
+
 ```
 fourway/
-├── frontend/
+├── web/                 # webová aplikace (Next.js)
 ├── backend/
-├── compose.yaml
-├── compose.dev.yaml
+│   ├── Fourway.Core/    # API
+│   └── Fourway.Import/  # import jízdních řádů
+└── compose.dev.yaml     # vývojové prostředí API a PostgreSQL
 ```
 
-## Spuštění Dev prostředí
-```
-docker compose -f compose.dev.yaml up
-cd client
-pnpm expo start
+## Webová aplikace
+
+Web používá Next.js, React a npm. Příkazy spouštějte ve složce `web`:
+
+```sh
+cd web
+npm ci
+npm run dev
 ```
 
-## Databáze
-Backend používá PostgreSQL s rozšířením PostGIS přes EF Core. Migrace se aplikují
-automaticky při startu API.
+Vývojový server poběží na http://localhost:3000. Další příkazy:
+
+```sh
+npm run lint
+npm run build
+npm run start
+```
+
+`npm run start` spouštějte po vytvoření produkčního buildu příkazem `npm run build`.
+
+## API a databáze
+
+Vývojové prostředí API a PostgreSQL spustíte z kořene repozitáře:
+
+```sh
+docker compose -f compose.dev.yaml up --build
+```
+
+API je dostupné na http://localhost:8080 a PostgreSQL na portu `5432`. Web a API se spouštějí samostatně; pro souběžný vývoj nechte Docker Compose běžet a spusťte web v dalším terminálu příkazy výše.
+
+Backend používá PostgreSQL s rozšířením PostGIS přes EF Core. Migrace se aplikují automaticky při startu API.
 
 Databáze vyžaduje:
 
@@ -39,17 +61,16 @@ Connection string je nastavený v `compose.dev.yaml` jako proměnná prostředí
 proměnnou nastavit ručně, například:
 
 ```
-ConnectionStrings__DefaultConnection='Host=localhost;Port=5432;Database=fourway_db;Username=postgres;Password=SuperSecurePassword' dotnet run --project backend
+dotnet run --project backend/Fourway.Core
 ```
 
 ### Migrace
-Migrace se generují do `backend/Infrastructure/Database/Migrations`:
+Migrace se generují do `backend/Fourway.Core/Infrastructure/Database/Migrations`:
 
 ```
-cd backend
-dotnet tool restore
-ConnectionStrings__DefaultConnection='Host=localhost;Port=5432;Database=fourway_db;Username=postgres;Password=SuperSecurePassword' \
-  dotnet ef migrations add NazevMigrace --output-dir Infrastructure/Database/Migrations
+dotnet ef migrations add NazevMigrace \
+  --project backend/Fourway.Core \
+  --output-dir Infrastructure/Database/Migrations
 ```
 
 ### Produkce
