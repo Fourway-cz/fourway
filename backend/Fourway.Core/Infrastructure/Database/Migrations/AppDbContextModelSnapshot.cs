@@ -24,10 +24,10 @@ namespace Fourway.Core.Infrastructure.Database.Migrations
 
             NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "agency_legal_form", new[] { "legal_person", "natural_person" });
             NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "example_status", new[] { "active", "archived" });
-            NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "route_line_type", new[] { "V", "A", "D", "M", "Z", "P", "N" });
+            NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "route_line_type", new[] { "A", "B", "V", "Z", "D", "M", "N", "P" });
             NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "service_exception_type", new[] { "runs", "does_not_run" });
             NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "stop_kind", new[] { "stops", "passes_through" });
-            NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "vehicle_mode", new[] { "A", "T", "E", "V", "L", "P" });
+            NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "vehicle_mode", new[] { "A", "T", "E", "V", "M", "L", "P" });
             NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "week_parity", new[] { "all", "odd", "even" });
             NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "postgis");
             NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "unaccent");

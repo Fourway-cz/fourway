@@ -32,6 +32,12 @@ public enum VehicleMode
     Train,
 
     /// <summary>
+    /// Metro (JDF kód <c>M</c>).
+    /// </summary>
+    [PgName("M")]
+    Metro,
+
+    /// <summary>
     /// Lanovka (JDF kód <c>L</c>).
     /// </summary>
     [PgName("L")]

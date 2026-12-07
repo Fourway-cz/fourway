@@ -626,6 +626,23 @@ public sealed class PostgresBulkImporter : IAsyncDisposable
         NpgsqlTransaction tx,
         CancellationToken ct)
     {
+        // Zdroje (zejména JDF Dopravci.txt) mohou obsahovat delší texty, než
+        // unesou sloupce v DB — zkrátíme je na limit ještě před zápisem.
+        agency = agency with
+        {
+            Ico = Truncate(agency.Ico, 20),
+            Dic = Truncate(agency.Dic, 20),
+            Name = Truncate(agency.Name, 200)!,
+            PersonName = Truncate(agency.PersonName, 200),
+            Address = Truncate(agency.Address, 300),
+            PhonePrefix = Truncate(agency.PhonePrefix, 10),
+            Phone1 = Truncate(agency.Phone1, 30),
+            Phone2 = Truncate(agency.Phone2, 30),
+            Fax = Truncate(agency.Fax, 30),
+            Email = Truncate(agency.Email, 200),
+            Web = Truncate(agency.Web, 300)
+        };
+
         Guid agencyId;
         if (!string.IsNullOrWhiteSpace(agency.Ico) &&
             _knownAgencies.TryGetValue(agency.Ico, out var existingId))
@@ -794,6 +811,9 @@ public sealed class PostgresBulkImporter : IAsyncDisposable
 
         return null;
     }
+
+    private static string? Truncate(string? value, int maxLength) =>
+        value is not null && value.Length > maxLength ? value[..maxLength] : value;
 
     private static bool HasBranchDetails(NormalizedAgency agency) =>
         agency.Address is not null ||

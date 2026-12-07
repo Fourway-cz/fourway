@@ -175,22 +175,29 @@ public static class JdfNormalizer
 
     private static RouteLineType ParseRouteLineType(string? raw) => raw?.Trim().ToUpperInvariant() switch
     {
-        "V" => RouteLineType.Regional,
         "A" => RouteLineType.Urban,
+        "B" => RouteLineType.UrbanSuburban,
+        "V" => RouteLineType.Regional,
+        // JDF 1.8: W = vnitrookresní, Z = meziokresní
+        "W" => RouteLineType.Regional,
+        "Z" => RouteLineType.InterRegional,
         "D" => RouteLineType.LongDistance,
+        // JDF 1.8: M = mezinárodní; v JDF 1.9+ nahrazeno kódy N a P
         "M" => RouteLineType.International,
-        "Z" => RouteLineType.InternationalSpecial,
-        "P" => RouteLineType.Suburban,
-        "N" => RouteLineType.Special,
+        "N" => RouteLineType.InternationalNoDomestic,
+        "P" => RouteLineType.InternationalWithDomestic,
         _ => throw new InvalidDataException($"Nepodporovaný typ linky JDF: '{raw}'.")
     };
 
     private static VehicleMode ParseVehicleMode(string? raw) => raw?.Trim().ToUpperInvariant() switch
     {
+        // Starší JDF (1.8/1.9) neměly pole Dopravní prostředek — bereme autobus jako default
+        null or "" => VehicleMode.Bus,
         "A" => VehicleMode.Bus,
         "T" => VehicleMode.Trolleybus,
         "E" => VehicleMode.Tram,
         "V" => VehicleMode.Train,
+        "M" => VehicleMode.Metro,
         "L" => VehicleMode.CableCar,
         "P" => VehicleMode.Ferry,
         _ => throw new InvalidDataException($"Nepodporovaný druh dopravního prostředku JDF: '{raw}'.")

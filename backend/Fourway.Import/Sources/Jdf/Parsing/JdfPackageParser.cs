@@ -19,6 +19,23 @@ public sealed class JdfPackage
     public List<RawAltDop> AltDop { get; } = [];
 }
 
+/// <summary>
+/// Rozložení polí v souborech JDF dávky. Starší formáty měly menší počet
+/// sloupců a některá pole na pozicích, které v novějších verzích obsazují
+/// jiné údaje.
+/// </summary>
+internal enum JdfLayout
+{
+    /// <summary>JDF 1.8 a 1.9 — minimum polí, bez Rozlišení linky/dopravce.</summary>
+    Legacy,
+
+    /// <summary>JDF 1.10 — bez Jednosměrného JŘ, Zasspoje má 12 polí.</summary>
+    V110,
+
+    /// <summary>JDF 1.11 a novější — plný layout.</summary>
+    V111
+}
+
 public static class JdfPackageParser
 {
     public static JdfPackage Parse(ZipArchive archive, string archiveName, string fileHash)
@@ -29,27 +46,43 @@ public static class JdfPackageParser
             FileHash = fileHash
         };
 
+        // VerzeJDF načítáme před ostatními soubory — podle ní se liší
+        // počet a význam polí ve všech ostatních souborech.
+        var layout = JdfLayout.V111;
+        foreach (var entry in archive.Entries)
+        {
+            if (!Path.GetFileName(entry.FullName).Equals("VerzeJDF.txt", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            using (var stream = entry.Open())
+            {
+                package.Verze = ParseVerze(stream);
+            }
+
+            layout = DetectLayout(package.Verze?.CisloVerze);
+            break;
+        }
+
         foreach (var entry in archive.Entries)
         {
             var fileName = Path.GetFileName(entry.FullName);
-            if (string.IsNullOrEmpty(fileName))
+            if (string.IsNullOrEmpty(fileName) ||
+                fileName.Equals("VerzeJDF.txt", StringComparison.OrdinalIgnoreCase))
             {
                 continue;
             }
 
             using var stream = entry.Open();
 
-            if (fileName.Equals("VerzeJDF.txt", StringComparison.OrdinalIgnoreCase))
+            if (fileName.Equals("Dopravci.txt", StringComparison.OrdinalIgnoreCase))
             {
-                package.Verze = ParseVerze(stream);
-            }
-            else if (fileName.Equals("Dopravci.txt", StringComparison.OrdinalIgnoreCase))
-            {
-                package.Dopravci.AddRange(ParseDopravci(stream));
+                package.Dopravci.AddRange(ParseDopravci(stream, layout));
             }
             else if (fileName.Equals("Linky.txt", StringComparison.OrdinalIgnoreCase))
             {
-                package.Linky.AddRange(ParseLinky(stream));
+                package.Linky.AddRange(ParseLinky(stream, layout));
             }
             else if (fileName.Equals("Zastavky.txt", StringComparison.OrdinalIgnoreCase))
             {
@@ -57,19 +90,19 @@ public static class JdfPackageParser
             }
             else if (fileName.Equals("Zaslinky.txt", StringComparison.OrdinalIgnoreCase))
             {
-                package.Zaslinky.AddRange(ParseZaslinky(stream));
+                package.Zaslinky.AddRange(ParseZaslinky(stream, layout));
             }
             else if (fileName.Equals("Spoje.txt", StringComparison.OrdinalIgnoreCase))
             {
-                package.Spoje.AddRange(ParseSpoje(stream));
+                package.Spoje.AddRange(ParseSpoje(stream, layout));
             }
             else if (fileName.Equals("Zasspoje.txt", StringComparison.OrdinalIgnoreCase))
             {
-                package.Zasspoje.AddRange(ParseZasspoje(stream));
+                package.Zasspoje.AddRange(ParseZasspoje(stream, layout));
             }
             else if (fileName.Equals("Caskody.txt", StringComparison.OrdinalIgnoreCase))
             {
-                package.Caskody.AddRange(ParseCaskody(stream));
+                package.Caskody.AddRange(ParseCaskody(stream, layout));
             }
             else if (fileName.Equals("LinExt.txt", StringComparison.OrdinalIgnoreCase))
             {
@@ -84,33 +117,60 @@ public static class JdfPackageParser
         if (package.Linky.Count != 1)
         {
             throw new InvalidDataException(
-                $"Balíček '{archiveName}' obsahuje {package.Linky.Count} platných linek; očekávána je právě jedna.");
+                $"Balíček '{archiveName}' (JDF {package.Verze?.CisloVerze ?? "neznámá"}) obsahuje {package.Linky.Count} platných linek; očekávána je právě jedna.");
         }
 
         return package;
+    }
+
+    private static JdfLayout DetectLayout(string? version)
+    {
+        if (Version.TryParse(version, out var parsed) && parsed.Major == 1)
+        {
+            if (parsed.Minor < 10)
+            {
+                return JdfLayout.Legacy;
+            }
+
+            if (parsed.Minor == 10)
+            {
+                return JdfLayout.V110;
+            }
+        }
+
+        // Neznámá nebo novější verze — předpokládáme nejnovější známý layout.
+        return JdfLayout.V111;
     }
 
     private static RawVerzeJdf? ParseVerze(Stream stream)
     {
         foreach (var record in JdfCsvReader.ReadRecords(stream))
         {
-            if (record.Count < 5) continue;
+            // Starší JDF (1.8/1.9) měly VerzeJDF.txt jen s jediným polem —
+            // číslem verze; zbylé atributy bereme jako prázdné.
+            if (record.Count < 1)
+            {
+                continue;
+            }
+
             return new RawVerzeJdf(
                 CisloVerze: record[0],
-                IdentifikaceDavky: NullIfEmpty(record[1]),
-                PopisDavky: NullIfEmpty(record[2]),
-                OznaceniZpracovatele: NullIfEmpty(record[3]),
-                DatumExportu: ParseDate(record[4]));
+                IdentifikaceDavky: record.Count > 1 ? NullIfEmpty(record[1]) : null,
+                PopisDavky: record.Count > 2 ? NullIfEmpty(record[2]) : null,
+                OznaceniZpracovatele: record.Count > 3 ? NullIfEmpty(record[3]) : null,
+                DatumExportu: record.Count > 4 ? ParseDate(record[4]) : null);
         }
 
         return null;
     }
 
-    private static IEnumerable<RawDopravce> ParseDopravci(Stream stream)
+    private static IEnumerable<RawDopravce> ParseDopravci(Stream stream, JdfLayout layout)
     {
+        // JDF 1.10+ má na konci pole Rozlišení dopravce; starší verze ne.
+        var minFields = layout == JdfLayout.Legacy ? 12 : 13;
         foreach (var record in JdfCsvReader.ReadRecords(stream))
         {
-            if (record.Count < 13) continue;
+            if (record.Count < minFields) continue;
 
             yield return new RawDopravce(
                 IcDopravce: NullIfEmpty(record[0]),
@@ -125,34 +185,76 @@ public static class JdfPackageParser
                 Fax: NullIfEmpty(record[9]),
                 Email: NullIfEmpty(record[10]),
                 Web: NullIfEmpty(record[11]),
-                CisloDopravce: int.TryParse(record[12], out var cd) ? cd : 1);
+                CisloDopravce: record.Count > 12 && int.TryParse(record[12], out var cd) ? cd : 1);
         }
     }
 
-    private static IEnumerable<RawLinka> ParseLinky(Stream stream)
+    private static IEnumerable<RawLinka> ParseLinky(Stream stream, JdfLayout layout)
     {
         foreach (var record in JdfCsvReader.ReadRecords(stream))
         {
-            if (record.Count < 17) continue;
+            var validFrom = layout switch
+            {
+                // JDF 1.8/1.9: [0]číslo [1]název [2]IČ [3]typ [4]rezerva
+                //   [5]číslo licence [6]lic. od [7]lic. do [8]JŘ od [9]JŘ do
+                JdfLayout.Legacy when record.Count >= 10 => ParseDate(record[8]),
+                // JDF 1.10: bez Jednosměrného JŘ — JŘ od je na idx 12
+                JdfLayout.V110 when record.Count >= 16 => ParseDate(record[12]),
+                // JDF 1.11+: JŘ od je na idx 13
+                _ when record.Count >= 17 => ParseDate(record[13]),
+                _ => null
+            };
 
-            var validFrom = ParseDate(record[13]);
             if (validFrom is null) continue;
 
-            yield return new RawLinka(
-                CisloLinky: record[0],
-                NazevLinky: record[1],
-                IcDopravce: NullIfEmpty(record[2]),
-                TypLinky: record[3],
-                DopravniProstredek: record[4],
-                JednosmernyProvoz: record[5] == "1",
-                PlatnostLicenceOd: ParseDate(record[9]),
-                PlatnostLicenceDo: ParseDate(record[10]),
-                CisloLicence: NullIfEmpty(record[11]),
-                SchvalujiciOrgan: NullIfEmpty(record[12]),
-                PlatnostOd: validFrom.Value,
-                PlatnostDo: ParseDate(record[14]),
-                CisloDopravce: int.TryParse(record[15], out var cd) ? cd : 1,
-                RozliseniLinky: short.TryParse(record[16], out var rl) ? rl : (short)1);
+            yield return layout switch
+            {
+                JdfLayout.Legacy => new RawLinka(
+                    CisloLinky: record[0],
+                    NazevLinky: record[1],
+                    IcDopravce: NullIfEmpty(record[2]),
+                    TypLinky: record[3],
+                    DopravniProstredek: "",
+                    JednosmernyProvoz: false,
+                    PlatnostLicenceOd: ParseDate(record[6]),
+                    PlatnostLicenceDo: ParseDate(record[7]),
+                    CisloLicence: NullIfEmpty(record[5]),
+                    SchvalujiciOrgan: null,
+                    PlatnostOd: validFrom.Value,
+                    PlatnostDo: ParseDate(record[9]),
+                    CisloDopravce: 1,
+                    RozliseniLinky: 1),
+                JdfLayout.V110 => new RawLinka(
+                    CisloLinky: record[0],
+                    NazevLinky: record[1],
+                    IcDopravce: NullIfEmpty(record[2]),
+                    TypLinky: record[3],
+                    DopravniProstredek: record[4],
+                    JednosmernyProvoz: false,
+                    PlatnostLicenceOd: ParseDate(record[10]),
+                    PlatnostLicenceDo: ParseDate(record[11]),
+                    CisloLicence: NullIfEmpty(record[9]),
+                    SchvalujiciOrgan: null,
+                    PlatnostOd: validFrom.Value,
+                    PlatnostDo: ParseDate(record[13]),
+                    CisloDopravce: int.TryParse(record[14], out var cd110) ? cd110 : 1,
+                    RozliseniLinky: short.TryParse(record[15], out var rl110) ? rl110 : (short)1),
+                _ => new RawLinka(
+                    CisloLinky: record[0],
+                    NazevLinky: record[1],
+                    IcDopravce: NullIfEmpty(record[2]),
+                    TypLinky: record[3],
+                    DopravniProstredek: record[4],
+                    JednosmernyProvoz: record[8] == "1",
+                    PlatnostLicenceOd: ParseDate(record[11]),
+                    PlatnostLicenceDo: ParseDate(record[12]),
+                    CisloLicence: NullIfEmpty(record[10]),
+                    SchvalujiciOrgan: null,
+                    PlatnostOd: validFrom.Value,
+                    PlatnostDo: ParseDate(record[14]),
+                    CisloDopravce: int.TryParse(record[15], out var cd) ? cd : 1,
+                    RozliseniLinky: short.TryParse(record[16], out var rl) ? rl : (short)1)
+            };
         }
     }
 
@@ -163,7 +265,8 @@ public static class JdfPackageParser
             if (record.Count < 6 || !int.TryParse(record[0], out var id)) continue;
 
             var pevneKody = new List<int>();
-            for (var i = 6; i < Math.Min(11, record.Count); i++)
+            // Pevné kódy jsou na pozicích 6–11 (šest polí ve všech verzích JDF).
+            for (var i = 6; i < Math.Min(12, record.Count); i++)
             {
                 if (int.TryParse(record[i], out var pk) && pk > 0)
                 {
@@ -182,11 +285,17 @@ public static class JdfPackageParser
         }
     }
 
-    private static IEnumerable<RawZaslinka> ParseZaslinky(Stream stream)
+    private static IEnumerable<RawZaslinka> ParseZaslinky(Stream stream, JdfLayout layout)
     {
+        // JDF 1.8/1.9: [0]linky [1]tarifní [2]rezerva [3]zastávka [4-6]pevné kódy
+        // JDF 1.10+: [0]linky [1]tarifní [2]tarifní pásmo [3]zastávka
+        //   [4]prům. doba [5-7]pevné kódy [8]rozlišení linky
+        var minFields = layout == JdfLayout.Legacy ? 7 : 9;
+        var pevneStart = layout == JdfLayout.Legacy ? 4 : 5;
+        var pevneEnd = pevneStart + 3;
         foreach (var record in JdfCsvReader.ReadRecords(stream))
         {
-            if (record.Count < 9 ||
+            if (record.Count < minFields ||
                 !int.TryParse(record[1], out var seq) ||
                 !int.TryParse(record[3], out var stopNo))
             {
@@ -194,7 +303,7 @@ public static class JdfPackageParser
             }
 
             var pevneKody = new List<int>();
-            for (var i = 4; i < Math.Min(8, record.Count); i++)
+            for (var i = pevneStart; i < Math.Min(pevneEnd, record.Count); i++)
             {
                 if (int.TryParse(record[i], out var pk) && pk > 0)
                 {
@@ -205,18 +314,23 @@ public static class JdfPackageParser
             yield return new RawZaslinka(
                 CisloLinky: record[0],
                 TarifniCislo: seq,
-                TarifniPasmo: NullIfEmpty(record[2]),
+                // V legacy layoutu je idx 2 pole Rezerva, ne tarifní pásmo.
+                TarifniPasmo: layout == JdfLayout.Legacy ? null : NullIfEmpty(record[2]),
                 CisloZastavky: stopNo,
                 PevneKody: pevneKody,
-                RozliseniLinky: short.TryParse(record[8], out var rl) ? rl : (short)1);
+                RozliseniLinky: layout != JdfLayout.Legacy &&
+                    short.TryParse(record[8], out var rl) ? rl : (short)1);
         }
     }
 
-    private static IEnumerable<RawSpoj> ParseSpoje(Stream stream)
+    private static IEnumerable<RawSpoj> ParseSpoje(Stream stream, JdfLayout layout)
     {
+        // Všechny verze: [0]linky [1]spoj [2-11]pevné kódy.
+        // JDF 1.10+: [12]kód skupiny [13]rozlišení linky; starší verze pole nemají.
+        var minFields = layout == JdfLayout.Legacy ? 12 : 14;
         foreach (var record in JdfCsvReader.ReadRecords(stream))
         {
-            if (record.Count < 14 || !int.TryParse(record[1], out var tripNo))
+            if (record.Count < minFields || !int.TryParse(record[1], out var tripNo))
             {
                 continue;
             }
@@ -234,15 +348,29 @@ public static class JdfPackageParser
                 CisloLinky: record[0],
                 CisloSpoje: tripNo,
                 PevneKody: pevneKody,
-                RozliseniLinky: short.TryParse(record[13], out var rl) ? rl : (short)1);
+                RozliseniLinky: layout != JdfLayout.Legacy &&
+                    short.TryParse(record[13], out var rl) ? rl : (short)1);
         }
     }
 
-    private static IEnumerable<RawZasspoj> ParseZasspoje(Stream stream)
+    private static IEnumerable<RawZasspoj> ParseZasspoje(Stream stream, JdfLayout layout)
     {
+        // Layout polí se mezi verzemi JDF liší:
+        //   Legacy (1.8/1.9, 10 polí): [4]stanoviště [5-6]pevné [7]km [8]příjezd [9]odjezd
+        //   1.10 (12 polí):            [4]kód označníku [5]stanoviště [6-7]pevné [8]km
+        //                             [9]příjezd [10]odjezd [11]rozlišení
+        //   1.11+ (15 polí):          [4]kód označníku [5]stanoviště [6-8]pevné [9]km
+        //                             [10]příjezd [11]odjezd [12]příjezd min. [13]odjezd max. [14]rozlišení
+        var minFields = layout switch
+        {
+            JdfLayout.Legacy => 10,
+            JdfLayout.V110 => 12,
+            _ => 15
+        };
+
         foreach (var record in JdfCsvReader.ReadRecords(stream))
         {
-            if (record.Count < 15 ||
+            if (record.Count < minFields ||
                 !int.TryParse(record[1], out var tripNo) ||
                 !int.TryParse(record[2], out var tarifNo) ||
                 !int.TryParse(record[3], out var stopNo))
@@ -250,8 +378,15 @@ public static class JdfPackageParser
                 continue;
             }
 
+            var (stanovisteIdx, pevneStart, pevneCount, kmIdx, prijIdx, odjIdx, maxIdx, rozlIdx) = layout switch
+            {
+                JdfLayout.Legacy => (4, 5, 2, 7, 8, 9, -1, -1),
+                JdfLayout.V110 => (5, 6, 2, 8, 9, 10, -1, 11),
+                _ => (5, 6, 3, 9, 10, 11, 12, 14)
+            };
+
             var pevneKody = new List<int>();
-            for (var i = 5; i < Math.Min(8, record.Count); i++)
+            for (var i = pevneStart; i < pevneStart + pevneCount && i < record.Count; i++)
             {
                 if (int.TryParse(record[i], out var pk) && pk > 0)
                 {
@@ -259,28 +394,33 @@ public static class JdfPackageParser
                 }
             }
 
+            int? km = kmIdx >= 0 && int.TryParse(record[kmIdx], out var parsedKm) ? parsedKm : null;
+
             yield return new RawZasspoj(
                 CisloLinky: record[0],
                 CisloSpoje: tripNo,
                 TarifniCislo: tarifNo,
                 CisloZastavky: stopNo,
-                CisloStanoviste: NullIfEmpty(record[4]),
+                CisloStanoviste: NullIfEmpty(record[stanovisteIdx]),
                 PevneKody: pevneKody,
-                TarifniKm: int.TryParse(record[8], out var tkm) ? tkm : null,
-                SkutecneKm: int.TryParse(record[9], out var skm) ? skm : null,
-                CasPrijezduMinRaw: record[10],
-                CasOdjezduMinRaw: record[11],
-                CasPrijezduMaxRaw: record[12],
-                CasOdjezduMaxRaw: record[13],
-                RozliseniLinky: short.TryParse(record[14], out var rl) ? rl : (short)1);
+                TarifniKm: null,
+                SkutecneKm: km,
+                CasPrijezduMinRaw: record[prijIdx],
+                CasOdjezduMinRaw: record[odjIdx],
+                CasPrijezduMaxRaw: maxIdx >= 0 ? record[maxIdx] : "",
+                CasOdjezduMaxRaw: maxIdx >= 0 ? record[maxIdx + 1] : "",
+                RozliseniLinky: rozlIdx >= 0 &&
+                    short.TryParse(record[rozlIdx], out var rl) ? rl : (short)1);
         }
     }
 
-    private static IEnumerable<RawCaskod> ParseCaskody(Stream stream)
+    private static IEnumerable<RawCaskod> ParseCaskody(Stream stream, JdfLayout layout)
     {
+        // Layout je ve všech verzích stejný; JDF 1.10+ má na konci Rozlišení linky.
+        var minFields = layout == JdfLayout.Legacy ? 8 : 9;
         foreach (var record in JdfCsvReader.ReadRecords(stream))
         {
-            if (record.Count < 9 ||
+            if (record.Count < minFields ||
                 !int.TryParse(record[1], out var tripNo) ||
                 !int.TryParse(record[2], out var idx) ||
                 !int.TryParse(record[4], out var type))
@@ -297,7 +437,8 @@ public static class JdfPackageParser
                 DatumOd: ParseDate(record[5]),
                 DatumDo: ParseDate(record[6]),
                 TextPoznamky: NullIfEmpty(record[7]),
-                RozliseniLinky: short.TryParse(record[8], out var rl) ? rl : (short)1);
+                RozliseniLinky: layout != JdfLayout.Legacy &&
+                    short.TryParse(record[8], out var rl) ? rl : (short)1);
         }
     }
 
