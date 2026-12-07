@@ -47,6 +47,9 @@ logs/
 *.bak
 *.swp
 
+# Stažené vzorky dat (JDF/GTFS) pro ruční kontrolu importu
+TEMP/
+
 # OS files
 .DS_Store
 Thumbs.db
@@ -55,3 +58,4 @@ Desktop.ini
 .config
 .junie
 skills
+.awb

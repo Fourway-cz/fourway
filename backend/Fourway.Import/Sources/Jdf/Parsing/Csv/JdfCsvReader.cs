@@ -1,6 +1,6 @@
 using System.Text;
 
-namespace Fourway.Import.Parsing.Csv;
+namespace Fourway.Import.Sources.Jdf.Parsing.Csv;
 
 public static class JdfCsvReader
 {

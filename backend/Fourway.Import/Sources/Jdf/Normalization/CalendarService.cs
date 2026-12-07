@@ -1,7 +1,7 @@
 using Fourway.Core.Models;
-using Fourway.Import.Parsing.Models;
+using Fourway.Import.Sources.Jdf.Parsing;
 
-namespace Fourway.Import.Services;
+namespace Fourway.Import.Sources.Jdf.Normalization;
 
 public sealed class CalendarService
 {

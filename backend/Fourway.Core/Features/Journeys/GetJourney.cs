@@ -124,11 +124,12 @@ public class GetJourneys : Endpoint<GetJourneysRequest, GetJourneysResponse>
     {
         var idsInfo = leg.IdsInfos.FirstOrDefault(i => i.FullyIntegrated)
             ?? leg.IdsInfos.FirstOrDefault();
+        var publicNumber = leg.Route.PublicNumber ?? idsInfo?.PublicNumber;
 
         return new FullJourneyLegResponse(
-            idsInfo?.PublicNumber ?? leg.Route.LicenseNumber,
+            publicNumber ?? leg.Route.LicenseNumber,
             leg.Route.LicenseNumber,
-            idsInfo?.PublicNumber,
+            publicNumber,
             leg.Route.Name,
             leg.DepartureTime,
             leg.ArrivalTime,

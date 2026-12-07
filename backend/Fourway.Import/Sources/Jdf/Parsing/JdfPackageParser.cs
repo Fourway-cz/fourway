@@ -1,8 +1,7 @@
 using System.IO.Compression;
-using Fourway.Import.Parsing.Csv;
-using Fourway.Import.Parsing.Models;
+using Fourway.Import.Sources.Jdf.Parsing.Csv;
 
-namespace Fourway.Import.Parsing;
+namespace Fourway.Import.Sources.Jdf.Parsing;
 
 public sealed class JdfPackage
 {
@@ -82,6 +81,12 @@ public static class JdfPackageParser
             }
         }
 
+        if (package.Linky.Count != 1)
+        {
+            throw new InvalidDataException(
+                $"Balíček '{archiveName}' obsahuje {package.Linky.Count} platných linek; očekávána je právě jedna.");
+        }
+
         return package;
     }
 
@@ -117,6 +122,7 @@ public static class JdfPackageParser
                 TelefonPredvolba: NullIfEmpty(record[6]),
                 Telefon1: NullIfEmpty(record[7]),
                 Telefon2: NullIfEmpty(record[8]),
+                Fax: NullIfEmpty(record[9]),
                 Email: NullIfEmpty(record[10]),
                 Web: NullIfEmpty(record[11]),
                 CisloDopravce: int.TryParse(record[12], out var cd) ? cd : 1);
