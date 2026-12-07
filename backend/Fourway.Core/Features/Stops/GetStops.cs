@@ -29,7 +29,7 @@ public class GetStopsValidator : Validator<GetStopsRequest>
 }
 
 /// <summary>
-/// Vrátí seznam zastávek, volitelně filtrovaný fulltextovým dotazem.
+/// Vrátí seznam zastávek, volitelně filtrovaný částmi názvu.
 /// </summary>
 public class GetStops : Endpoint<GetStopsRequest, IReadOnlyList<StopResponse>>
 {
@@ -51,7 +51,7 @@ public class GetStops : Endpoint<GetStopsRequest, IReadOnlyList<StopResponse>>
             s.Summary = "Seznam zastávek";
             s.Description =
                 "Vrátí zastávky seřazené podle názvu. Parametr search povolí " +
-                "fulltextové vyhledávání v názvu obce, části obce a bližším určení " +
+                "vyhledávání částí slov v názvu obce, části obce a bližším určení " +
                 "zastávky; výsledky jsou řazené podle relevance.";
             s.Response<IReadOnlyList<StopResponse>>(200, "Vyhovující zastávky.");
             s.Response<ErrorResponse>(400, "Neplatný požadavek.");
@@ -81,19 +81,20 @@ public class GetStops : Endpoint<GetStopsRequest, IReadOnlyList<StopResponse>>
 
     private async Task<List<Stop>> SearchStopsAsync(string search, int limit, CancellationToken ct)
     {
-        // Fulltextové vyhledávání nad normalizovanými sloupci (malá písmena,
-        // bez diakritiky). Výraz tsvectoru musí souhlasit s indexem
-        // ix_stops_search_vector, jinak ho Postgres nepoužije.
         return await _dbContext.Stops
             .FromSqlInterpolated($"""
                 SELECT s.*
                 FROM stops AS s
-                WHERE to_tsvector(
-                        'simple',
-                        s.municipality_normalized || ' ' ||
-                        s.municipality_part_normalized || ' ' ||
-                        s.locality_detail_normalized)
-                      @@ websearch_to_tsquery('simple', f_unaccent(lower({search})))
+                WHERE NOT EXISTS (
+                    SELECT 1
+                    FROM regexp_split_to_table(f_unaccent(lower({search})), '[^[:alnum:]]+') AS term(value)
+                    WHERE term.value <> ''
+                      AND strpos(
+                          s.municipality_normalized || ' ' ||
+                          s.municipality_part_normalized || ' ' ||
+                          s.locality_detail_normalized,
+                          term.value) = 0
+                )
                 ORDER BY ts_rank(
                         to_tsvector(
                             'simple',
