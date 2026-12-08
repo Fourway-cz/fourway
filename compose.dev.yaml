@@ -13,7 +13,7 @@ services:
       - ASPNETCORE_ENVIRONMENT=Development
       - ASPNETCORE_URLS=http://0.0.0.0:8080
       - DOTNET_USE_POLLING_FILE_WATCHER=1
-      - ConnectionStrings__DefaultConnection=Host=database;Port=5432;Database=fourway_db;Username=postgres;Password=SuperSecurePassword
+      - ConnectionStrings__DefaultConnection=Host=database;Port=5432;Database=fourway_db;Username=postgres;Password=SuperSecurePassword;GSS Encryption Mode=Disable
     depends_on:
       database:
         condition: service_healthy

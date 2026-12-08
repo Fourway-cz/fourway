@@ -12,9 +12,11 @@ namespace Fourway.Core.Infrastructure.Database.Migrations
         {
             // Nové hodnoty PG enumů: B = městská s obsluhou příměstských oblastí,
             // M = metro. Existující hodnoty se nemění.
-            migrationBuilder.Sql("ALTER TYPE route_line_type ADD VALUE IF NOT EXISTS 'B';");
-            migrationBuilder.Sql("ALTER TYPE vehicle_mode ADD VALUE IF NOT EXISTS 'M';");
-
+            //
+            // ALTER TYPE ... ADD VALUE zde nepsat ručně: Npgsql je vygeneruje sám
+            // z anotací AlterDatabase níže (ADD VALUE 'B' AFTER 'A' atd.).
+            // Ruční SQL by se provedlo navíc a migrace by spadla na
+            // "42710: enum label already exists".
             migrationBuilder.AlterDatabase()
                 .Annotation("Npgsql:Enum:agency_legal_form", "legal_person,natural_person")
                 .Annotation("Npgsql:Enum:example_status", "active,archived")
