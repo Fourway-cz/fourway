@@ -2,20 +2,26 @@
 
 import {Button} from "@/components/ui/button";
 import {Card} from "@/components/ui/card";
-import React, {useRef} from "react";
+import React, {useEffect, useRef, useState} from "react";
 import {motion, useScroll, useTransform} from "framer-motion";
 import Map from "@/components/map";
 import Link from "next/link";
 import Image from "next/image"
-
-import {
-    Tooltip,
-    TooltipContent,
-    TooltipTrigger,
-} from "@/components/ui/tooltip"
+import {OrbitCard} from "@/components/orbit-card";
 
 export default function Home() {
     const mapSectionRef = useRef<HTMLElement>(null);
+    const [isMobile, setIsMobile] = useState(false);
+
+    useEffect(() => {
+        const mobileViewport = window.matchMedia("(max-width: 767px)");
+        const updateMobileViewport = () => setIsMobile(mobileViewport.matches);
+
+        updateMobileViewport();
+        mobileViewport.addEventListener("change", updateMobileViewport);
+
+        return () => mobileViewport.removeEventListener("change", updateMobileViewport);
+    }, []);
 
     const {scrollYProgress} = useScroll({
         target: mapSectionRef,
@@ -25,7 +31,9 @@ export default function Home() {
     const clipPath = useTransform(
         scrollYProgress,
         [0, 1],
-        ["inset(0% 25% 0% 25% round 64px)", "inset(0% 0% 0% 0% round 0px)"]
+        isMobile
+            ? ["inset(0% 5% 0% 5% round 32px)", "inset(0% 0% 0% 0% round 0px)"]
+            : ["inset(0% 15% 0% 15% round 64px)", "inset(0% 0% 0% 0% round 0px)"]
     );
 
     return (
@@ -39,11 +47,11 @@ export default function Home() {
                         Otevíráme data veřejné dopravy všem
                     </h1>
                     <span className="text-lg max-w-2xl">
-            Z dat o veřejné dopravě se stal nechutný byznys. Chceme data
-            otevřít všem a jednou provždy s tím skoncovat.
-          </span>
+                        Z dat o veřejné dopravě se stal nechutný byznys. Chceme data
+                        otevřít všem a jednou provždy s tím skoncovat.
+                     </span>
                     <div className="flex gap-2">
-                        <Link href="/web/public">
+                        <Link href="/">
                             <Button className="p-5 text-base font-semibold cursor-pointer">
                                 Hledat spojení
                             </Button>
@@ -81,39 +89,60 @@ export default function Home() {
                 id="why"
             >
                 <div className="flex flex-col">
-                    <h1 className="text-5xl text-primary font-bold text-center">Redefinujeme to, jak se cestující
-                        pohybují v hromadné dopravě.</h1>
+                    <h1 className="text-4xl md:text-5xl text-primary font-bold text-center">Mise Fourway</h1>
                 </div>
-                <div className="flex gap-5">
-                    <Card className="w-full p-8 bg-gray-50 gap-5">
-                        <h2 className="text-2xl font-semibold">
-                            Header
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+                    <Card className="flex flex-col p-8 bg-gray-50 gap-5">
+                        <h2 className="text-3xl font-semibold">
+                            Získáváme data od koordinátorů
                         </h2>
-                        <p>
-                            Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut
-                            labore et dolore magna aliqua. Ut enim ad minim veniam.
-                        </p>
-
+                        <p className="text-gray-600">
+                            Shromažďujeme jízdní řády a data o polohách spojů přímo od regionálních koordinátorů dopravy. Využíváme k tomu zákonné právo na otevřený přístup k informacím.                        </p>
+                        <div className="bg-white rounded-lg border h-50 mt-auto overflow-hidden flex items-center justify-center p-10">
+                            <div className="grid grid-cols-3 gap-3">
+                                <div className="w-12 h-12 rounded-lg bg-primary border flex items-center justify-center p-3">
+                                    <Image src="/icons/bus.svg" width="150" height="150" alt="bus-icon"/>
+                                </div>
+                                <div className="w-12 h-12 rounded-lg bg-primary border shadow-xs flex items-center justify-center p-3">
+                                    <Image src="/icons/train.svg" width="150" height="150" alt="train-icon"/>
+                                </div>
+                                <div className="w-12 h-12 rounded-lg bg-primary border shadow-xs flex items-center justify-center p-3">
+                                    <Image src="/icons/tram.svg" width="150" height="150" alt="tram-icon"/>
+                                </div>
+                                <div className="w-12 h-12 rounded-lg bg-primary border shadow-xs flex items-center justify-center p-3">
+                                    <Image src="/icons/trolley.svg" width="150" height="150" alt="trolley-icon"/>
+                                </div>
+                                <div className="w-12 h-12 rounded-lg bg-primary border shadow-xs flex items-center justify-center p-3">
+                                    <Image src="/icons/subway.svg" width="150" height="150" alt="subway-icon"/>
+                                </div>
+                                <div className="w-12 h-12 rounded-lg bg-primary border shadow-xs flex items-center justify-center p-3">
+                                    <Image src="/icons/ferry.svg" width="150" height="150" alt="ferry-icon"/>
+                                </div>
+                            </div>
+                        </div>
                     </Card>
-                    <Card className="w-full p-8 bg-gray-50 gap-5">
-                        <h2 className="text-2xl font-semibold">
-                            Header
-                        </h2>
-                        <p>
-                            Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut
-                            labore et dolore magna aliqua. Ut enim ad minim veniam.
-                        </p>
 
+                    <Card className="flex flex-col p-8 bg-gray-50 gap-5">
+                        <h2 className="text-3xl font-semibold">
+                            Čistíme je a otevíráme vývojářům
+                        </h2>
+                        <p className="text-gray-600">
+                            Roztříštěná data sjednocujeme do moderního a spolehlivého API se štědrým free tierem. Vývojáři tak mohou konečně stavět vlastní nástroje a posouvat informovanost cestujících dál.                        </p>
+                        <div className="bg-white rounded-lg border h-50 mt-auto overflow-hidden flex items-center justify-center p-5">
+                            <span className="font-mono text-lg">GET /v1/departures</span>
+                        </div>
                     </Card>
-                    <Card className="w-full p-8 bg-gray-50 gap-5">
-                        <h2 className="text-2xl font-semibold">
-                            Header
-                        </h2>
-                        <p>
-                            Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut
-                            labore et dolore magna aliqua. Ut enim ad minim veniam.
-                        </p>
 
+                    <Card className="flex flex-col p-8 bg-gray-50 gap-5">
+                        <h2 className="text-3xl font-semibold">
+                            Přinášíme je přímo cestujícím
+                        </h2>
+                        <p className="text-gray-600">
+                            Dopravní data patří především cestujícím. Vyvíjíme proto mobilní aplikaci Fourway, která nabízí přehledné a aktuální informace o spojích navždy zdarma a zcela bez reklam.
+                        </p>
+                            <div className="bg-white rounded-lg border h-50 mt-auto overflow-hidden">
+                            <Image src="/images/homescreen-icon-shot.png" width="800" height="800" alt="ios-icon"/>
+                        </div>
                     </Card>
                 </div>
             </section>
@@ -125,17 +154,22 @@ export default function Home() {
                 <div className="flex md:flex-row flex-col max-w-7xl mx-auto px-5 w-full gap-10">
                     <div className="md:w-1/2 flex flex-col gap-6">
                         <h1 className="text-5xl font-bold">Fourway na cestách</h1>
-                        <p>Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut
-                            labore et dolore magna aliqua. Ut enim ad minim veniam.</p>
-                        <p>Tempus leo eu aenean sed diam urna tempor. Pulvinar vivamus fringilla lacus nec metus
-                            bibendum egestas. Iaculis massa nisl malesuada lacinia integer nunc posuere. Ut hendrerit
-                            semper vel class aptent taciti sociosqu. Ad litora torquent per conubia nostra inceptos
-                            himenaeos.</p>
-                        <p>Pulvinar vivamus fringilla lacus nec metus bibendum egestas. Iaculis massa nisl malesuada
-                            lacinia integer nunc posuere. Ut hendrerit semper vel class aptent taciti sociosqu. Ad
-                            litora torquent per conubia nostra inceptos himenaeos.</p>
+                        <p>
+                            Vyvíjíme přehlednou a vizuálně čistou aplikaci Fourway, která cestujícím přinese čistý a srozumitelný
+                            přístup k datům veřejné dopravy zcela zdarma a bez reklam.
+                        </p>
+                        <p>
+                            Aplikací na vyhledávání spojů je spousta, ale žádná nespojuje pokročilé funkce, absenci reklam
+                            a nulovou cenu. Některé vydělávají na tom, že mají všechna data jako jediní, a do aplikace nasází
+                            záplavu reklam. Jiné se tváří jako otevřený nástroj pro "chytání" spojů, který cestujícím data
+                            zpřístupňuje, jenže klíčové funkce zamykají za předplatné a data ponechávají uzavřená.
+                        </p>
+                        <p>
+                            Chceme to postavit jinak. Fourway má být zdarma a otevřený pro běžné cestující, každodenní
+                            dojíždějící i vývojáře.
+                        </p>
                     </div>
-                    <div className="w-full md:w-1/2 relative h-115 flex items-center justify-center">
+                    <div className="hidden md:flex w-full md:w-1/2 relative h-115 items-center justify-center">
                         <Image
                             src="/images/option-showcase.svg"
                             height={500}

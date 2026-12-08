@@ -73,17 +73,17 @@ export default function Footer() {
                     <div className="flex items-center gap-2 font-medium">
                         <span className="text-white/60">© 2026 Fourway. Všechna práva vyhrazena.</span>
                         <div className="w-[1px] h-3 bg-white/60 rounded-full"/>
-                        <Link className="text-white/60 hover:text-white" href="/web/app/(pages)/docs/privacy">Ochrana údajů</Link>
+                        <Link className="text-white/60 hover:text-white duration-100" href="/docs/privacy">Ochrana údajů</Link>
                     </div>
 
                     <Link
                         href="https://kyberna.cz"
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="group inline-flex items-center gap-1 px-3 py-1.5 rounded-full border-white/60 border text-white/60"
+                        className="group inline-flex items-center font-semibold gap-1 px-3 py-1.5 rounded-full duration-100 border-white/60 border text-white/60 hover:text-white hover:border-white"
                     >
                         <span>Made by</span>
-                        <StudentIcon size={16} />
+                        <StudentIcon size={16} weight="bold" />
                         <span>of</span>
                         <KybernaLogo
                             height="15"

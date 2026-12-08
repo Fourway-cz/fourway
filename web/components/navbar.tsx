@@ -13,6 +13,18 @@ import {
 } from "@/components/ui/navigation-menu";
 import { cn } from "cn";
 import Logo from "@/components/logo";
+import { ChevronDown, Menu, X } from "lucide-react";
+import {
+    Collapsible,
+    CollapsibleContent,
+    CollapsibleTrigger,
+} from "@/components/ui/collapsible";
+import {
+    Drawer,
+    DrawerClose,
+    DrawerContent,
+    DrawerTrigger,
+} from "@/components/ui/drawer";
 
 type GradientStop = { offset: number; color: string };
 type ThemeSegment = { start: number; end: number; theme: "light" | "dark" };
@@ -23,16 +35,13 @@ const projekt = [
         href: "/project/about",
         description: "Jak a proč to děláme?"
     },
-    {
-        title: "Blog",
-        href: "/project/about",
-        description: "Zůstaň v obraze! Sleduj cestu Fourwaye, co se nám daří a co ne."
-    },
 ];
 
 export default function Navbar() {
     const navbarRef = useRef<HTMLElement>(null);
     const logoRef = useRef<HTMLSpanElement>(null);
+    const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+    const [mobileProjectOpen, setMobileProjectOpen] = useState(false);
     const [appearance, setAppearance] = useState({
         theme: "light" as "light" | "dark",
         backgroundImage: "linear-gradient(to bottom, white, white)",
@@ -42,8 +51,10 @@ export default function Navbar() {
 
     useEffect(() => {
         let frame = 0;
+        const desktopViewport = window.matchMedia("(min-width: 768px)");
 
         const updateTheme = () => {
+            if (!desktopViewport.matches) return;
             cancelAnimationFrame(frame);
             frame = requestAnimationFrame(() => {
                 const navbarHeight = navbarRef.current?.getBoundingClientRect().height ?? 0;
@@ -154,64 +165,135 @@ export default function Navbar() {
     return (
         <nav
             ref={navbarRef}
-            style={{ backgroundImage: appearance.backgroundImage }}
-            className={cn(
-                "w-full fixed top-0 z-1000",
-                appearance.theme === "dark" ? "text-white" : "text-primary"
-            )}
+            className="w-full fixed top-0 z-1000"
         >
-            <div className="max-w-7xl mx-auto px-5 py-6 w-full flex justify-between items-center">
-                <Link href="/" className="flex items-center">
-                    <span ref={logoRef} className="block leading-none">
-                        <Logo className="block h-7 w-auto" gradientStops={appearance.logoStops} />
-                    </span>
-                </Link>
-                <NavigationMenu>
-                    <NavigationMenuList>
-                        <NavigationMenuItem>
-                            <NavigationMenuTrigger className="hover:opacity-80">
-                                <span
-                                    className="bg-clip-text text-transparent"
-                                    style={{
-                                        backgroundImage: appearance.foregroundImage,
-                                        backgroundAttachment: "fixed",
-                                        backgroundSize: "100vw 100vh",
-                                        backgroundPosition: "center top",
-                                    }}
+            <div className="bg-primary text-white md:hidden">
+                <div className="max-w-7xl mx-auto px-5 py-4 w-full flex justify-between items-center">
+                    <Link href="/" className="flex items-center">
+                        <Logo className="block h-7 w-auto" />
+                    </Link>
+                    <Drawer
+                        open={mobileMenuOpen}
+                        onOpenChange={setMobileMenuOpen}
+                        swipeDirection="right"
+                    >
+                        <DrawerTrigger
+                            type="button"
+                            onClick={() => setMobileMenuOpen(true)}
+                            className="inline-flex size-10 items-center justify-center rounded-lg hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                            aria-label="Otevřít navigaci"
+                        >
+                            <Menu aria-hidden="true" className="size-6" />
+                        </DrawerTrigger>
+                        <DrawerContent className="z-[1100] w-[min(85vw,24rem)] border-0 rounded-none bg-primary text-white">
+                            <div className="flex justify-end border-b border-white/20 p-5">
+                                <DrawerClose
+                                    className="inline-flex size-10 items-center justify-center rounded-lg hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                                    aria-label="Zavřít navigaci"
                                 >
-                                    Projekt
-                                </span>
-                            </NavigationMenuTrigger>
-                            <NavigationMenuContent className="p-2">
-                                <ul className="w-96 space-y-1">
-                                    {projekt.map((item) => (
-                                        <ListItem key={item.title} {...item} />
-                                    ))}
-                                </ul>
-                            </NavigationMenuContent>
-                        </NavigationMenuItem>
-                        <NavigationMenuItem>
-                            <NavigationMenuLink
-                                className={cn(navigationMenuTriggerStyle(), "hover:opacity-80")}
-                                render={
-                                    <Link href="/coverage">
-                                        <span
-                                            className="bg-clip-text text-transparent"
-                                            style={{
-                                                backgroundImage: appearance.foregroundImage,
-                                                backgroundAttachment: "fixed",
-                                                backgroundSize: "100vw 100vh",
-                                                backgroundPosition: "center top",
-                                            }}
-                                        >
-                                            Pokrytí
-                                        </span>
-                                    </Link>
-                                }
-                            />
-                        </NavigationMenuItem>
-                    </NavigationMenuList>
-                </NavigationMenu>
+                                    <X aria-hidden="true" className="size-6" />
+                                </DrawerClose>
+                            </div>
+                            <div className="flex flex-col p-5">
+                                <Collapsible
+                                    open={mobileProjectOpen}
+                                    onOpenChange={setMobileProjectOpen}
+                                >
+                                    <CollapsibleTrigger className="flex w-full items-center justify-between rounded-lg px-4 py-3 text-left text-lg font-semibold hover:bg-white/10">
+                                        Projekt
+                                        <ChevronDown
+                                            aria-hidden="true"
+                                            className={cn(
+                                                "size-5 transition-transform duration-200",
+                                                mobileProjectOpen && "rotate-180"
+                                            )}
+                                        />
+                                    </CollapsibleTrigger>
+                                    <CollapsibleContent className="flex flex-col overflow-hidden pl-4 duration-200 data-open:animate-in data-open:fade-in-0 data-open:slide-in-from-top-2 data-closed:animate-out data-closed:fade-out-0 data-closed:slide-out-to-top-2">
+                                        {projekt.map((item) => (
+                                            <Link
+                                                key={item.href}
+                                                href={item.href}
+                                                className="rounded-lg px-4 py-3 text-base hover:bg-white/10 font-medium"
+                                                onClick={() => setMobileMenuOpen(false)}
+                                            >
+                                                {item.title}
+                                            </Link>
+                                        ))}
+                                    </CollapsibleContent>
+                                </Collapsible>
+                                <Link
+                                    href="/coverage"
+                                    className="rounded-lg px-4 py-3 text-lg font-semibold hover:bg-white/10"
+                                    onClick={() => setMobileMenuOpen(false)}
+                                >
+                                    Pokrytí
+                                </Link>
+                            </div>
+                        </DrawerContent>
+                    </Drawer>
+                </div>
+            </div>
+            <div
+                style={{ backgroundImage: appearance.backgroundImage }}
+                className={cn(
+                    "hidden md:block",
+                    appearance.theme === "dark" ? "text-white" : "text-primary"
+                )}
+            >
+                <div className="max-w-7xl mx-auto px-5 py-6 w-full flex justify-between items-center">
+                    <Link href="/" className="flex items-center">
+                        <span ref={logoRef} className="block leading-none">
+                            <Logo className="block h-7 w-auto" gradientStops={appearance.logoStops} />
+                        </span>
+                    </Link>
+                    <NavigationMenu>
+                        <NavigationMenuList>
+                            <NavigationMenuItem>
+                                <NavigationMenuTrigger className="hover:opacity-80">
+                                    <span
+                                        className="bg-clip-text text-transparent"
+                                        style={{
+                                            backgroundImage: appearance.foregroundImage,
+                                            backgroundAttachment: "fixed",
+                                            backgroundSize: "100vw 100vh",
+                                            backgroundPosition: "center top",
+                                        }}
+                                    >
+                                        Projekt
+                                    </span>
+                                </NavigationMenuTrigger>
+                                <NavigationMenuContent className="p-2 data-starting-style:translate-y-2 data-ending-style:translate-y-2">
+                                    <ul className="w-96 space-y-1">
+                                        {projekt.map((item) => (
+                                            <ListItem key={item.title} {...item} />
+                                        ))}
+                                    </ul>
+                                </NavigationMenuContent>
+                            </NavigationMenuItem>
+                            <NavigationMenuItem>
+                                <NavigationMenuLink
+                                    className={cn(navigationMenuTriggerStyle(), "hover:opacity-80")}
+                                    render={
+                                        <Link href="/coverage">
+                                            <span
+                                                className="bg-clip-text text-transparent"
+                                                style={{
+                                                    backgroundImage: appearance.foregroundImage,
+                                                    backgroundAttachment: "fixed",
+                                                    backgroundSize: "100vw 100vh",
+                                                    backgroundPosition: "center top",
+                                                }}
+                                            >
+                                                Pokrytí
+                                            </span>
+                                        </Link>
+                                    }
+                                />
+                            </NavigationMenuItem>
+                        </NavigationMenuList>
+                    </NavigationMenu>
+                </div>
             </div>
         </nav>
     );
