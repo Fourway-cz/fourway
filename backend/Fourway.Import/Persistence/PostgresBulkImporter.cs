@@ -955,6 +955,13 @@ public sealed class PostgresBulkImporter : IAsyncDisposable
 
     private sealed record RouteResolution(Guid RouteId, string ExternalId, bool Merged);
 
+    private sealed record RouteMergeCandidate(
+        Guid RouteId,
+        string LicenseNumber,
+        short Variant,
+        DateOnly ValidFrom,
+        string ExternalId);
+
     private sealed record RouteStopRow(Guid Id, int Sequence, Guid StopId);
 
     /// <summary>
@@ -1000,12 +1007,31 @@ public sealed class PostgresBulkImporter : IAsyncDisposable
 
         if (!exactExists && publicRouteNumber is not null)
         {
-            var match = await FindRouteByPublicNumberAsync(
+            var candidates = await FindRouteMergeCandidatesAsync(
                 agencyId, publicRouteNumber, packageValidFrom, packageValidTo, conn, tx, ct);
-            if (match is not null)
+            foreach (var match in candidates)
             {
+                // Merge posouvá valid_from kandidáta na LEAST jeho a balíčku.
+                // Pokud by tak vznikl klíč (license_number, variant, valid_from),
+                // který už má jiná linka, unikátní index ix_routes_license_number_variant_valid_from
+                // by update shodil — takového kandidáta přeskočíme.
+                var mergedValidFrom = match.ValidFrom < normalizedRoute.ValidFrom
+                    ? match.ValidFrom
+                    : normalizedRoute.ValidFrom;
+                if (mergedValidFrom != match.ValidFrom
+                    && await RouteKeyExistsAsync(
+                        match.LicenseNumber, match.Variant, mergedValidFrom, match.RouteId, conn, tx, ct))
+                {
+                    _logger.LogWarning(
+                        "Sloučení linky {LicenseNumber} do {ExistingExternalId} přeskočeno: valid_from {MergedValidFrom} by kolidoval s jinou linkou.",
+                        normalizedRoute.LicenseNumber,
+                        match.ExternalId,
+                        mergedValidFrom);
+                    continue;
+                }
+
                 await UpdateMergedRouteAsync(
-                    match.Value.RouteId,
+                    match.RouteId,
                     normalizedRoute,
                     conn,
                     tx,
@@ -1014,8 +1040,8 @@ public sealed class PostgresBulkImporter : IAsyncDisposable
                     "Linka {LicenseNumber} (veřejné číslo '{PublicNumber}') se sloučila do existující linky {ExistingExternalId}.",
                     normalizedRoute.LicenseNumber,
                     publicRouteNumber,
-                    match.Value.ExternalId);
-                return new RouteResolution(match.Value.RouteId, match.Value.ExternalId, Merged: true);
+                    match.ExternalId);
+                return new RouteResolution(match.RouteId, match.ExternalId, Merged: true);
             }
         }
 
@@ -1122,11 +1148,38 @@ public sealed class PostgresBulkImporter : IAsyncDisposable
     }
 
     /// <summary>
-    /// Najde existující linku stejného dopravce podle veřejného čísla
-    /// z <c>routes.public_number</c> nebo <c>route_ids_info</c>
-    /// (přes libovolný systém IDS), jejíž platnost se překrývá s platností balíčku.
+    /// Zkontroluje, zda už jiná linka (než <paramref name="excludeRouteId"/>)
+    /// má zadaný klíč (license_number, variant, valid_from).
     /// </summary>
-    private async Task<(Guid RouteId, string ExternalId)?> FindRouteByPublicNumberAsync(
+    private static async Task<bool> RouteKeyExistsAsync(
+        string licenseNumber,
+        short variant,
+        DateOnly validFrom,
+        Guid excludeRouteId,
+        NpgsqlConnection conn,
+        NpgsqlTransaction tx,
+        CancellationToken ct)
+    {
+        await using var cmd = new NpgsqlCommand(
+            """
+            SELECT EXISTS(
+                SELECT 1 FROM routes
+                WHERE license_number = $1 AND variant = $2 AND valid_from = $3
+                  AND id <> $4);
+            """, conn, tx);
+        cmd.Parameters.AddWithValue(licenseNumber);
+        cmd.Parameters.AddWithValue(variant);
+        cmd.Parameters.AddWithValue(validFrom);
+        cmd.Parameters.AddWithValue(excludeRouteId);
+        return (bool)(await cmd.ExecuteScalarAsync(ct))!;
+    }
+
+    /// <summary>
+    /// Najde existující linky stejného dopravce podle veřejného čísla
+    /// z <c>routes.public_number</c> nebo <c>route_ids_info</c>
+    /// (přes libovolný systém IDS), jejichž platnost se překrývá s platností balíčku.
+    /// </summary>
+    private async Task<List<RouteMergeCandidate>> FindRouteMergeCandidatesAsync(
         Guid agencyId,
         string publicNumber,
         DateOnly packageValidFrom,
@@ -1150,25 +1203,29 @@ public sealed class PostgresBulkImporter : IAsyncDisposable
               )
               AND r.valid_from <= $4
               AND (r.valid_to IS NULL OR r.valid_to >= $3)
-            ORDER BY r.valid_from DESC
-            LIMIT 1;
+            ORDER BY r.valid_from DESC;
             """, conn, tx);
         cmd.Parameters.AddWithValue(agencyId);
         cmd.Parameters.AddWithValue(publicNumber);
         cmd.Parameters.AddWithValue(packageValidFrom);
         cmd.Parameters.AddWithValue(packageValidTo ?? DateOnly.MaxValue);
 
+        var candidates = new List<RouteMergeCandidate>();
         await using var reader = await cmd.ExecuteReaderAsync(ct);
-        if (!await reader.ReadAsync(ct))
+        while (await reader.ReadAsync(ct))
         {
-            return null;
+            var licenseNumber = reader.GetString(1);
+            var variant = reader.GetInt16(2);
+            var validFrom = DateOnly.FromDateTime(reader.GetDateTime(3));
+            candidates.Add(new RouteMergeCandidate(
+                reader.GetGuid(0),
+                licenseNumber,
+                variant,
+                validFrom,
+                $"{licenseNumber}:{variant}:{validFrom:yyyy-MM-dd}"));
         }
 
-        var licenseNumber = reader.GetString(1);
-        var variant = reader.GetInt16(2);
-        var validFrom = DateOnly.FromDateTime(reader.GetDateTime(3));
-        var externalId = $"{licenseNumber}:{variant}:{validFrom:yyyy-MM-dd}";
-        return (reader.GetGuid(0), externalId);
+        return candidates;
     }
 
     private static async Task<HashSet<int>> LoadTripNumbersAsync(
