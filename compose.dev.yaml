@@ -19,6 +19,25 @@ services:
         condition: service_healthy
     command: dotnet watch run --no-hot-reload --non-interactive --no-launch-profile
 
+  web:
+    image: node:24-bookworm-slim
+    ports:
+      - "3000:3000"
+    working_dir: /app
+    volumes:
+      - ./web:/app
+      - web-node-modules:/app/node_modules
+      - web-next-cache:/app/.next
+    env_file:
+      - path: ./web/.env.local
+        required: false
+    environment:
+      - NEXT_TELEMETRY_DISABLED=1
+      - FOURWAY_API_URL=http://server:8080
+    depends_on:
+      - server
+    command: sh -c "npm install --no-audit --no-fund && exec npm run dev"
+
   database:
     image: postgis/postgis:18-3.7-alpine
     platform: linux/amd64
@@ -39,3 +58,5 @@ services:
 volumes:
   nuget-cache:
   postgres-data:
+  web-node-modules:
+  web-next-cache:
