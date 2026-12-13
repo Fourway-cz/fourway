@@ -9,8 +9,6 @@ builder.Services.AddDatabase(builder.Configuration);
 builder.Services.AddJourneyServices();
 builder.Services.AddEndpointServices();
 builder.Services.AddOpenApiDocumentation();
-builder.Services.AddSingleton<IRaptorDataSource, EfRaptorDataSource>();
-builder.Services.AddSingleton<IJourneySearchService, RaptorJourneySearchService>();
 
 var app = builder.Build();
 

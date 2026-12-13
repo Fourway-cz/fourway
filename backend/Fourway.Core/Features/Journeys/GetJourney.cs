@@ -48,7 +48,7 @@ public record GetJourneysResponse(
     IReadOnlyList<JourneyResponse> Journeys);
 
 /// <summary>
-/// Vyhledá přímá spojení mezi dvěma zastávkami.
+/// Vyhledá spojení mezi dvěma zastávkami.
 /// </summary>
 public class GetJourneys : Endpoint<GetJourneysRequest, GetJourneysResponse>
 {
@@ -77,8 +77,8 @@ public class GetJourneys : Endpoint<GetJourneysRequest, GetJourneysResponse>
         {
             s.Summary = "Vyhledání spojení mezi zastávkami";
             s.Description =
-                "Najde přímá spojení z výchozí do cílové zastávky, která odjíždějí " +
-                "nejdříve v zadaném čase. Přestupy zatím nejsou podporovány. " +
+                "Najde spojení z výchozí do cílové zastávky, která odjíždějí " +
+                "nejdříve v zadaném čase. " +
                 $"Vrací se nejvýše {MaxJourneysLimit} spojení, výchozí limit je {DefaultJourneysLimit}.";
             s.Response<GetJourneysResponse>(200, "Nalezená spojení, případně prázdný seznam.");
             s.Response<ErrorResponse>(400, "Neplatný požadavek.");
