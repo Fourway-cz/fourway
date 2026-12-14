@@ -1,6 +1,7 @@
 import SearchForm from "@/components/search-form";
 import Map from "@/components/map";
 import Logo from "@/components/logo";
+import {Card} from "@/components/ui/card";
 
 export default function Home() {
     return (
@@ -14,8 +15,11 @@ export default function Home() {
                 <div className="z-30 text-primary">
                     <Logo width="300"/>
                 </div>
-                <div className="relative z-50 max-w-7xl mx-auto w-full px-6 sm:px-10 justify-center flex mb-10">
+                <div className="relative z-50 max-w-7xl mx-auto w-full px-6 sm:px-10 justify-center mb-10 flex flex-col gap-5 items-center">
                     <SearchForm />
+                    <Card className="flex gap-5 p-5 z-10 max-w-md bg-red-50 ring-red-700 text-red-700 text-center">
+                        <span>Používáte vývojovou verzi Fourway. Vyhledávání nemusí fungovat správně, ověřujte si správnost údajů!</span>
+                    </Card>
                 </div>
             </div>
         </main>
