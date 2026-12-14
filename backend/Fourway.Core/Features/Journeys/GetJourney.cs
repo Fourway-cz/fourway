@@ -131,6 +131,8 @@ public class GetJourneys : Endpoint<GetJourneysRequest, GetJourneysResponse>
             leg.Route.LicenseNumber,
             publicNumber,
             leg.Route.Name,
+            leg.Route.LineType,
+            leg.Route.VehicleMode,
             leg.DepartureTime,
             leg.ArrivalTime,
             leg.Duration,
