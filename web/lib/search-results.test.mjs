@@ -44,6 +44,7 @@ const journeyResponse = {
             license_number: "license",
             public_number: "42",
             route_name: "Cílová",
+            vehicle_mode: "bus",
             departure_time: "2026-12-01T23:55:00",
             arrival_time: "2026-12-02T00:25:00",
             duration: "00:30:00",
@@ -92,6 +93,7 @@ test("maps actual journey data to a route card without invented service status",
     assert.equal(card.duration, "30 min");
     assert.equal(card.status, undefined);
     assert.equal(card.segments[0].label, "42");
+    assert.equal(card.segments[0].vehicleMode, "bus");
     assert.equal(card.segments[0].departure, "Výchozí");
     assert.equal(card.segments[0].arrival, "Cílová");
     assert.equal(card.segments[0].departureTime, "23:55");
@@ -124,11 +126,20 @@ test("selects the requested section from the complete stop list across midnight"
 test("formats departures within the current day as minutes or hours", () => {
     const now = new Date(2026, 11, 1, 15, 46);
     assert.equal(formatDepartureTime(new Date(2026, 11, 1, 16, 6).toISOString(), now), "za 20 minut");
-    assert.equal(formatDepartureTime(new Date(2026, 11, 1, 15, 47).toISOString(), now), "za 1 minutu");
-    assert.equal(formatDepartureTime(new Date(2026, 11, 1, 15, 49).toISOString(), now), "za 3 minuty");
-    assert.equal(formatDepartureTime(new Date(2026, 11, 1, 15, 51).toISOString(), now), "za 5 minut");
+    assert.equal(formatDepartureTime(new Date(2026, 11, 1, 15, 47).toISOString(), now), "za 1 min 0 s");
+    assert.equal(formatDepartureTime(new Date(2026, 11, 1, 15, 49).toISOString(), now), "za 3 min 0 s");
+    assert.equal(formatDepartureTime(new Date(2026, 11, 1, 15, 51).toISOString(), now), "za 5 min 0 s");
     assert.equal(formatDepartureTime(new Date(2026, 11, 1, 18, 16).toISOString(), now), "za 2 h 30 min");
     assert.equal(formatDepartureTime(new Date(2026, 11, 1, 16, 46).toISOString(), now), "za 1 h");
+});
+
+test("formats imminent and recently departed journeys with seconds or minutes", () => {
+    const now = new Date(2026, 11, 1, 15, 46, 30);
+    assert.equal(formatDepartureTime(new Date(2026, 11, 1, 15, 46, 0).toISOString(), now), "nyní");
+    assert.equal(formatDepartureTime(new Date(2026, 11, 1, 15, 47, 0).toISOString(), now), "za 30 s");
+    assert.equal(formatDepartureTime(new Date(2026, 11, 1, 15, 50, 0).toISOString(), now), "za 3 min 30 s");
+    assert.equal(formatDepartureTime(new Date(2026, 11, 1, 15, 47, 30).toISOString(), new Date(2026, 11, 1, 15, 48, 30)), "před 1 minutou");
+    assert.equal(formatDepartureTime(new Date(2026, 11, 1, 15, 39, 0).toISOString(), now), "před 7 minutami");
 });
 
 test("uses the next calendar date at midnight and for tomorrow", () => {
