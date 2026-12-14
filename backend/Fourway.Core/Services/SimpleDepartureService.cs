@@ -4,15 +4,12 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Fourway.Core.Services;
 
-/// <summary>
-/// Jednoduchá implementace <see cref="IDepartureService"/>.
-/// </summary>
-/// <remarks>
-/// Projde všechny <see cref="StopTime"/> dané zastávky, ověří platnost linky
-/// a kalendáře spoje v daném dni a vrátí odjezdy seřazené podle času.
-/// Stejně jako <see cref="SimpleJourneySearchService"/> počítá s časy, které
-/// mohou přesáhnout 24 hodin, takže kontroluje i kalendář předchozího dne.
-/// </remarks>
+// Jednoduchá implementace "IDepartureService".
+
+/* Projde všechny "StopTime" dané zastávky, ověří platnost linky
+   a kalendáře spoje v daném dni a vrátí odjezdy seřazené podle času. */
+/* Stejně jako "SimpleJourneySearchService" počítá s časy, které
+   mohou přesáhnout 24 hodin, takže kontroluje i kalendář předchozího dne. */
 public sealed class SimpleDepartureService(AppDbContext dbContext) : IDepartureService
 {
     /// <inheritdoc />

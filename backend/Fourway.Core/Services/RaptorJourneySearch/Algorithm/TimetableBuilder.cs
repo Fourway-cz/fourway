@@ -1,13 +1,11 @@
 using System.Text;
+namespace Fourway.Core.Services.RaptorJourneySearch.Algorithm;
 
-namespace Fourway.Core.Services;
-
-// Ze spojů se stejným vzorem zastávek staví trasy, které se vzájemně nepředjíždějí.
+// Ze spojů se stejným vzorem zastávek se staví trasy, které se vzájemně nepředjíždějí.
 internal sealed class TimetableBuilder
 {
     private readonly int _stopCount;
-    private readonly Dictionary<string, TimetablePattern> _patterns =
-        new Dictionary<string, TimetablePattern>();
+    private readonly Dictionary<string, TimetablePattern> _patterns = [];
     private readonly List<Footpath>[] _footpaths;
     private readonly int[] _transferSeconds;
 
@@ -26,14 +24,13 @@ internal sealed class TimetableBuilder
             _transferSeconds[i] = -1;
     }
 
-    // Jednosměrné; obousměrný přestup znamená zavolat dvakrát.
+    // Jednosměrné; (obousměrný přestup znamená zavolat dvakrát).
     public void AddFootpath(int fromStop, int toStop, int seconds)
     {
         if (fromStop < 0 || fromStop >= _stopCount || toStop < 0 || toStop >= _stopCount)
             throw new ArgumentException("Neplatný přestup " + fromStop + " -> " + toStop + ".");
 
-        if (seconds < 0)
-            throw new ArgumentOutOfRangeException(nameof(seconds));
+        ArgumentOutOfRangeException.ThrowIfNegative(seconds);
 
         if (fromStop != toStop)
             _footpaths[fromStop].Add(new Footpath(toStop, seconds));
@@ -44,8 +41,10 @@ internal sealed class TimetableBuilder
         if (stop < 0 || stop >= _stopCount)
             throw new ArgumentOutOfRangeException(nameof(stop));
 
-        if (seconds < 0)
-            throw new ArgumentOutOfRangeException(nameof(seconds));
+        /*if (seconds < 0)
+            throw new ArgumentOutOfRangeException(nameof(seconds));*/
+
+        ArgumentOutOfRangeException.ThrowIfNegative(seconds);
 
         _transferSeconds[stop] = seconds;
     }
@@ -101,10 +100,12 @@ internal sealed class TimetableBuilder
 
         if (!_patterns.ContainsKey(key))
         {
-            TimetablePattern pattern = new TimetablePattern();
-            pattern.Stops = Copy(stops);
-            pattern.Board = Copy(boardFlags);
-            pattern.Alight = Copy(alightFlags);
+            TimetablePattern pattern = new()
+            {
+                Stops = Copy(stops),
+                Board = Copy(boardFlags),
+                Alight = Copy(alightFlags)
+            };
             _patterns.Add(key, pattern);
         }
 
@@ -113,7 +114,7 @@ internal sealed class TimetableBuilder
 
     public Timetable Build()
     {
-        List<RaptorRoute> routes = new List<RaptorRoute>();
+        List<RaptorRoute> routes = [];
         List<RouteAtStop>[] routesAtStop = new List<RouteAtStop>[_stopCount];
 
         for (int stop = 0; stop < _stopCount; stop++)
@@ -123,8 +124,8 @@ internal sealed class TimetableBuilder
         {
             List<RaptorTrip> sorted = SortTrips(pattern.Trips);
 
-            // Každá trasa v RAPTORu nesmí obsahovat spoje, které se předjíždějí.
-            List<List<RaptorTrip>> buckets = new List<List<RaptorTrip>>();
+            // Každá trasa v raptoru nesmí obsahovat spoje, které se předjíždějí.
+            List<List<RaptorTrip>> buckets = [];
 
             foreach (RaptorTrip trip in sorted)
             {
@@ -188,7 +189,7 @@ internal sealed class TimetableBuilder
     // Stabilní řazení: spoje se stejným odjezdem a příjezdem zůstanou v původním pořadí.
     private static List<RaptorTrip> SortTrips(List<RaptorTrip> trips)
     {
-        List<RaptorTrip> sorted = new List<RaptorTrip>();
+        List<RaptorTrip> sorted = [];
 
         foreach (RaptorTrip trip in trips)
         {
@@ -256,7 +257,7 @@ internal sealed class TimetableBuilder
 
     private static string CreatePatternKey(int[] stops, bool[] board, bool[] alight)
     {
-        StringBuilder builder = new StringBuilder();
+        StringBuilder builder = new();
 
         for (int i = 0; i < stops.Length; i++)
         {

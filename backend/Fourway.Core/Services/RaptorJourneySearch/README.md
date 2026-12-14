@@ -62,7 +62,7 @@ příjezdu o jednu jízdu vozidlem:
 - Pro každou trasu se najde první spoj, který stihneme (`EarliestTrip`).
   Následně se projede celá trasa a u každé zastávky, kde lze vystoupit, se
   zkusí zlepšit příjezd.
-- Pěší přesuny se uvolňují zvlášť přes tranzitivní uzávěr `_walk`.
+- Pěší přesuny se uvolňují zvlášť přes `_walk`.
 
 Výsledkem jednoho `Search` je pro každý počet jízd nejlepší možný příjezd.
 `RaptorLabel` tvoří strom předchůdců, ze kterého se cesta rekonstruuje přesně

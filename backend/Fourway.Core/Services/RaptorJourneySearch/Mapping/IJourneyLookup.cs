@@ -1,7 +1,7 @@
 using Fourway.Core.Models;
 using Route = Fourway.Core.Models.Route;
 
-namespace Fourway.Core.Services;
+namespace Fourway.Core.Services.RaptorJourneySearch.Mapping;
 
 internal interface IJourneyLookup
 {

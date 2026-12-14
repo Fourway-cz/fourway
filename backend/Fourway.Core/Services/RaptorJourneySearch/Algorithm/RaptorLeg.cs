@@ -1,4 +1,4 @@
-namespace Fourway.Core.Services;
+namespace Fourway.Core.Services.RaptorJourneySearch.Algorithm;
 
 internal sealed class RaptorLeg
 {
@@ -8,7 +8,7 @@ internal sealed class RaptorLeg
     public int Departure { get; }
     public int Arrival { get; }
 
-    // Vyplněné jen u jízdy vozidlem; pěší úsek nemá trasu ani spoj.
+    // jen u jízdy vozidlem, pěší úsek nemá trasu ani spoj.
     public RaptorRoute? Route { get; }
     public RaptorTrip? Trip { get; }
     public int BoardPos { get; }

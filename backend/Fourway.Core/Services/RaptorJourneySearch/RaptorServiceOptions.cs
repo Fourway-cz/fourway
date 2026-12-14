@@ -1,4 +1,6 @@
-namespace Fourway.Core.Services;
+using Fourway.Core.Services.RaptorJourneySearch.Algorithm;
+
+namespace Fourway.Core.Services.RaptorJourneySearch;
 
 public sealed class RaptorServiceOptions
 {

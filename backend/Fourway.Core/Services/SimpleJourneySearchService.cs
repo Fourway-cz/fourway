@@ -4,17 +4,16 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Fourway.Core.Services;
 
-/// <summary>
-/// Jednoduchá implementace <see cref="IJourneySearchService"/>.
-/// </summary>
-/// <remarks>
-/// Neimplementuje pokročilý routovací algoritmus. Vyhledává pouze přímá
-/// spojení: jeden <see cref="Trip"/> obsluhující výchozí i cílovou zastávku
-/// v požadovaném čase. Přestupy zatím neřeší.
-/// </remarks>
+
+// Implementace "IJourneySearchService".
+
+
+/* Neimplementuje routovací algoritmus. Vyhledává pouze přímá
+ spojení: jeden "Trip" obsluhující výchozí i cílovou zastávku
+ v požadovaném čase. (Přestupy zatím neřeší).*/
+
 public sealed class SimpleJourneySearchService(AppDbContext dbContext) : IJourneySearchService
 {
-    /// <inheritdoc />
     public async Task<IReadOnlyCollection<Journey>> SearchAsync(
         Stop fromStop,
         Stop toStop,
@@ -30,8 +29,8 @@ public sealed class SimpleJourneySearchService(AppDbContext dbContext) : IJourne
             return [];
         }
 
-        // Časy ve StopTime jsou intervaly od půlnoce a mohou přesáhnout 24 hodin,
-        // takže spoj sříznutý do následujícího dne může patřit kalendáři předchozího dne.
+        /* Časy ve StopTime jsou intervaly od půlnoce a mohou přesáhnout 24 hodin,
+         takže spoj sříznutý do následujícího dne může patřit kalendáři předchozího dne. */
         var departureDate = DateOnly.FromDateTime(departureTime);
         var serviceDates = new[] { departureDate.AddDays(-1), departureDate };
 

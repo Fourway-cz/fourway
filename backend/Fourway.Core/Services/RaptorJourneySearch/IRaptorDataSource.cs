@@ -1,6 +1,6 @@
 using Fourway.Core.Models;
 
-namespace Fourway.Core.Services;
+namespace Fourway.Core.Services.RaptorJourneySearch;
 
 public interface IRaptorDataSource
 {

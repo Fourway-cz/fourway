@@ -1,3 +1,6 @@
+using Fourway.Core.Services.RaptorJourneySearch.Algorithm;
+using Fourway.Core.Services.RaptorJourneySearch.Mapping;
+
 namespace Fourway.Core.Services;
 
 internal sealed class RaptorDayData

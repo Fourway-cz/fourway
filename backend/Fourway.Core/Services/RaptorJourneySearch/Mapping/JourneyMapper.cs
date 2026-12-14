@@ -1,23 +1,20 @@
 using Fourway.Core.Models;
-using Route = Fourway.Core.Models.Route;
+using Fourway.Core.Services.RaptorJourneySearch.Algorithm;
 
-namespace Fourway.Core.Services;
+namespace Fourway.Core.Services.RaptorJourneySearch.Mapping;
 
 internal sealed class JourneyMapper
 {
     private readonly IJourneyLookup _lookup;
 
-    public JourneyMapper(IJourneyLookup lookup)
-    {
-        _lookup = lookup;
-    }
+    public JourneyMapper(IJourneyLookup lookup) => _lookup = lookup;
 
-    // Doménový Journey zná jen jízdy. Pěší přesuny jsou proto implicitní
+    // Journey zná jen jízdy. Pěší přesuny jsou proto implicitní
     // (další jízda začíná na jiné zastávce) a cesta bez jediné jízdy se nemapuje.
     public Journey? Map(RaptorJourney journey, DateOnly serviceDate)
     {
         DateTime midnight = serviceDate.ToDateTime(TimeOnly.MinValue);
-        List<Leg> legs = new List<Leg>();
+        List<Leg> legs = [];
 
         foreach (RaptorLeg leg in journey.Legs)
         {
@@ -52,7 +49,7 @@ internal sealed class JourneyMapper
         }
 
         int last = route.Stops.Length - 1;
-        List<LegStop> stops = new List<LegStop>();
+        List<LegStop> stops = [];
 
         for (int i = 0; i <= last; i++)
         {

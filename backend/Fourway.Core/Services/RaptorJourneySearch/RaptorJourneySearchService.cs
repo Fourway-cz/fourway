@@ -1,5 +1,8 @@
 using System.Diagnostics;
 using Fourway.Core.Models;
+using Fourway.Core.Services.RaptorJourneySearch;
+using Fourway.Core.Services.RaptorJourneySearch.Algorithm;
+using Fourway.Core.Services.RaptorJourneySearch.Mapping;
 
 namespace Fourway.Core.Services;
 
@@ -11,9 +14,8 @@ public sealed class RaptorJourneySearchService : IJourneySearchService
 
     private readonly IRaptorDataSource _dataSource;
     private readonly RaptorServiceOptions _options;
-    private readonly Dictionary<DateOnly, RaptorDayData> _days =
-        new Dictionary<DateOnly, RaptorDayData>();
-    private readonly SemaphoreSlim _daysLock = new SemaphoreSlim(1, 1);
+    private readonly Dictionary<DateOnly, RaptorDayData> _days =[];
+    private readonly SemaphoreSlim _daysLock = new(1, 1);
 
     public RaptorJourneySearchService(
         IRaptorDataSource dataSource,
@@ -38,22 +40,18 @@ public sealed class RaptorJourneySearchService : IJourneySearchService
         int limit,
         CancellationToken ct = default)
     {
-        if (fromStop == null)
-            throw new ArgumentNullException(nameof(fromStop));
+        ArgumentNullException.ThrowIfNull(fromStop);
 
-        if (toStop == null)
-            throw new ArgumentNullException(nameof(toStop));
+        ArgumentNullException.ThrowIfNull(toStop);
 
         if (fromStop.Id == toStop.Id)
             return Task.FromResult<IReadOnlyCollection<Journey>>(new List<Journey>());
 
-        List<Stop> fromStops = new List<Stop>();
-        fromStops.Add(fromStop);
+        new List<Stop>().Add(fromStop);
 
-        List<Stop> toStops = new List<Stop>();
-        toStops.Add(toStop);
+        new List<Stop>().Add(toStop);
 
-        return SearchAsync(fromStops, toStops, departureTime, limit, ct);
+        return SearchAsync(new List<Stop>(), new List<Stop>(), departureTime, limit, ct);
     }
 
     public async Task<IReadOnlyCollection<Journey>> SearchAsync(
@@ -63,11 +61,9 @@ public sealed class RaptorJourneySearchService : IJourneySearchService
         int limit,
         CancellationToken ct = default)
     {
-        if (fromStops == null)
-            throw new ArgumentNullException(nameof(fromStops));
+        ArgumentNullException.ThrowIfNull(fromStops);
 
-        if (toStops == null)
-            throw new ArgumentNullException(nameof(toStops));
+        ArgumentNullException.ThrowIfNull(toStops);
 
         if (limit <= 0 || fromStops.Count == 0 || toStops.Count == 0)
             return new List<Journey>();
@@ -92,7 +88,7 @@ public sealed class RaptorJourneySearchService : IJourneySearchService
         IReadOnlyList<RaptorJourney> found =
             data.Raptor.SearchNext(fromIndexes, toIndexes, departureSeconds, limit);
 
-        List<Journey> result = new List<Journey>();
+        List<Journey> result = [];
 
         foreach (RaptorJourney journey in found)
         {
@@ -107,7 +103,7 @@ public sealed class RaptorJourneySearchService : IJourneySearchService
 
     private static int[] Resolve(IEnumerable<Stop> stops, RaptorDayData data)
     {
-        List<int> indexes = new List<int>();
+        List<int> indexes = [];
 
         foreach (Stop stop in stops)
         {
@@ -192,12 +188,12 @@ public sealed class RaptorJourneySearchService : IJourneySearchService
         // takže zrušení jednoho requestu nesmí shodit ostatní.
         IReadOnlyList<Stop> stops = await _dataSource.GetStopsAsync(CancellationToken.None);
 
-        Dictionary<Guid, int> stopIndex = new Dictionary<Guid, int>();
+        Dictionary<Guid, int> stopIndex = [];
 
         for (int i = 0; i < stops.Count; i++)
             stopIndex[stops[i].Id] = i;
 
-        TimetableBuilder builder = new TimetableBuilder(stops.Count);
+        TimetableBuilder builder = new(stops.Count);
 
         IReadOnlyList<StopTransfer> transfers =
             await _dataSource.GetTransfersAsync(CancellationToken.None);
@@ -215,8 +211,8 @@ public sealed class RaptorJourneySearchService : IJourneySearchService
             }
         }
 
-        List<TripSchedule> trips = new List<TripSchedule>();
-        List<string> skipped = new List<string>();
+        List<TripSchedule> trips = [];
+        List<string> skipped = [];
 
         await AddTripsForDate(day, 0, builder, stopIndex, trips, skipped);
         await AddTripsForDate(day.AddDays(-1), -SecondsPerDay, builder, stopIndex, trips, skipped);
@@ -230,8 +226,8 @@ public sealed class RaptorJourneySearchService : IJourneySearchService
                 Trace.TraceWarning(skipped[i]);
         }
 
-        Raptor raptor = new Raptor(builder.Build(), _options.Raptor);
-        JourneyMapper mapper = new JourneyMapper(new RaptorDayLookup(stops, trips));
+        Raptor raptor = new(builder.Build(), _options.Raptor);
+        JourneyMapper mapper = new(new RaptorDayLookup(stops, trips));
 
         return new RaptorDayData(raptor, mapper, stopIndex);
     }

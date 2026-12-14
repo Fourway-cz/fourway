@@ -1,4 +1,4 @@
-namespace Fourway.Core.Services;
+namespace Fourway.Core.Services.RaptorJourneySearch.Algorithm;
 
 internal sealed class Timetable
 {

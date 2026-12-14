@@ -1,7 +1,6 @@
 namespace Fourway.Core.Services;
 
 //Nechat jen když šéfík povolí
-
 internal sealed class Footpath
 {
     public int To { get; }

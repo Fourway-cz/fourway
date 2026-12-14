@@ -1,3 +1,5 @@
+using Fourway.Core.Services.RaptorJourneySearch;
+
 namespace Fourway.Core.Services;
 
 public static class ServiceCollectionExtensions
@@ -10,14 +12,12 @@ public static class ServiceCollectionExtensions
         return services;
     }
 
-    /// <summary>
-    /// Registruje RAPTOR vyhledávání a jeho databázový zdroj dat.
-    /// </summary>
-    /// <remarks>
-    /// RAPTOR je registrovaný jako poslední implementace <see cref="IJourneySearchService"/>,
-    /// takže při vložení rozhraní se použije on. <see cref="EfRaptorDataSource"/>
-    /// i služba jsou singletony, protože drží cachované jízdní řády.
-    /// </remarks>
+
+    // Registruje RAPTOR vyhledávání a jeho databázový zdroj dat.
+
+    /* RAPTOR je registrovaný jako poslední implementace"IJourneySearchService",
+     takže při vložení rozhraní se použije "EfRaptorDataSource" */
+
     public static IServiceCollection AddRaptorJourneySearch(this IServiceCollection services)
     {
         services.AddSingleton<IRaptorDataSource, EfRaptorDataSource>();

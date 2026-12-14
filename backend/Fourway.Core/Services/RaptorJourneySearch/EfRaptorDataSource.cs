@@ -1,5 +1,6 @@
 ﻿using Fourway.Core.Infrastructure.Database;
 using Fourway.Core.Models;
+using Fourway.Core.Services.RaptorJourneySearch;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Route = Fourway.Core.Models.Route;
@@ -10,9 +11,8 @@ namespace Fourway.Core.Services;
 public sealed class EfRaptorDataSource : IRaptorDataSource
 {
     private static readonly TimeSpan StopsCacheLifetime = TimeSpan.FromMinutes(15);
-
     private readonly IServiceScopeFactory _scopeFactory;
-    private readonly SemaphoreSlim _stopsLock = new SemaphoreSlim(1, 1);
+    private readonly SemaphoreSlim _stopsLock = new(1, 1);
 
     private IReadOnlyList<Stop>? _cachedStops;
     private DateTime _cachedStopsTime = DateTime.MinValue;
@@ -59,15 +59,15 @@ public sealed class EfRaptorDataSource : IRaptorDataSource
         await using AsyncServiceScope scope = _scopeFactory.CreateAsyncScope();
         AppDbContext db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
 
-        // IsActiveOn a IsValidOn obsahují aplikační logiku kalendáře,
-        // proto se vyhodnotí až po načtení příslušných entit.
+        /* IsActiveOn a IsValidOn obsahují logiku kalendáře,
+         proto se vyhodnotí až po načtení příslušných spojů. */
         List<Service> services = await db.Services
             .AsNoTracking()
             .Include(service => service.Patterns)
             .Include(service => service.Exceptions)
             .ToListAsync(ct);
 
-        List<Guid> serviceIds = new List<Guid>();
+        List<Guid> serviceIds = [];
 
         foreach (Service service in services)
         {
@@ -82,7 +82,7 @@ public sealed class EfRaptorDataSource : IRaptorDataSource
             .AsNoTracking()
             .ToListAsync(ct);
 
-        Dictionary<Guid, Route> validRoutes = new Dictionary<Guid, Route>();
+        Dictionary<Guid, Route> validRoutes = [];
 
         foreach (Route route in routes)
         {
@@ -120,7 +120,7 @@ public sealed class EfRaptorDataSource : IRaptorDataSource
         if (stopTimes.Count == 0)
             return new List<TripSchedule>();
 
-        Dictionary<Guid, List<StopTime>> stopTimesByTrip = new Dictionary<Guid, List<StopTime>>();
+        Dictionary<Guid, List<StopTime>> stopTimesByTrip = [];
 
         foreach (StopTime stopTime in stopTimes)
         {
@@ -140,8 +140,7 @@ public sealed class EfRaptorDataSource : IRaptorDataSource
             .Where(info => usedRouteIdsQuery.Contains(info.RouteId))
             .ToListAsync(ct);
 
-        Dictionary<Guid, List<RouteIdsInfo>> infosByRoute =
-            new Dictionary<Guid, List<RouteIdsInfo>>();
+        Dictionary<Guid, List<RouteIdsInfo>> infosByRoute = [];
 
         foreach (RouteIdsInfo info in routeInfos)
         {
@@ -156,7 +155,7 @@ public sealed class EfRaptorDataSource : IRaptorDataSource
             list.Add(info);
         }
 
-        List<TripSchedule> result = new List<TripSchedule>(trips.Count);
+        List<TripSchedule> result = new(trips.Count);
 
         foreach (Trip trip in trips)
         {

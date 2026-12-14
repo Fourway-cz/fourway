@@ -1,4 +1,4 @@
-namespace Fourway.Core.Services;
+namespace Fourway.Core.Services.RaptorJourneySearch.Algorithm;
 
 internal sealed class RaptorState
 {
@@ -16,12 +16,12 @@ internal sealed class RaptorState
 
     public readonly RaptorLabel?[] TargetByRide;
 
-    public List<int> Marked = new List<int>();
+    public List<int> Marked = [];
 
-    // Marked a Spare se střídají, aby se každé kolo nealokoval nový seznam.
-    public List<int> Spare = new List<int>();
+    // Marked a Spare se střídají, aby se každé kolo nehledal nový seznam.
+    public List<int> Spare = [];
 
-    public readonly List<int> QueuedRoutes = new List<int>();
+    public readonly List<int> QueuedRoutes = [];
 
     public int TargetBest = int.MaxValue;
 

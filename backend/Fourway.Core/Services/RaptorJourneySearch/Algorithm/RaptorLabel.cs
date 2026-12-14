@@ -1,6 +1,6 @@
-namespace Fourway.Core.Services;
+namespace Fourway.Core.Services.RaptorJourneySearch.Algorithm;
 
-// Uzel stromu nalezené cesty. Přes Parent se dá cesta rekonstruovat zpětně.
+// Uzel stromu nalezené cesty.
 internal sealed class RaptorLabel
 {
     public int Arrival { get; }

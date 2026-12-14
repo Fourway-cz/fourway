@@ -1,4 +1,4 @@
-namespace Fourway.Core.Services;
+namespace Fourway.Core.Services.RaptorJourneySearch.Algorithm;
 
 // RAPTOR: každé kolo přidá jednu jízdu vozidlem. Best[stop] je nejlepší známý
 // příjezd, Tau[stop] příjezd z předchozího kola (aby se v kole nenastoupilo dvakrát).
@@ -13,8 +13,7 @@ internal sealed class Raptor
 
     public Raptor(Timetable timetable, RaptorOptions? options = null)
     {
-        if (timetable == null)
-            throw new ArgumentNullException(nameof(timetable));
+        ArgumentNullException.ThrowIfNull(timetable);
 
         _timetable = timetable;
         _options = options ?? new RaptorOptions();
@@ -74,16 +73,16 @@ internal sealed class Raptor
         if (sources.Count == 0 || targets.Count == 0)
             return new List<RaptorJourney>();
 
-        // Výchozí a cílová zastávka jsou stejné: cesta má nulovou délku.
+        // Výchozí, a cílová zastávka jsou stejné (cesta má nulovou délku).
         if (Overlaps(sources, targets))
         {
             return new List<RaptorJourney>
             {
-                new RaptorJourney(0, depTime, depTime, new List<RaptorLeg>())
+                new(0, depTime, depTime, new List<RaptorLeg>())
             };
         }
 
-        RaptorState state = new RaptorState(
+        RaptorState state = new(
             _timetable.StopCount,
             _timetable.Routes.Length,
             _options.MaxRounds);
@@ -94,24 +93,22 @@ internal sealed class Raptor
         return BuildResult(state, depTime);
     }
 
-    // Jedno hledání vrátí jen nejrychlejší příjezd pro každý počet jízd, proto se
-    // hledá opakovaně s časem posunutým za odjezd nejdřívějšího nalezeného spojení.
+    /* Jedno hledání vrátí jen nejrychlejší příjezd pro každý počet jízd, proto se
+     hledá opakovaně s časem posunutým za odjezd nejdřívějšího nalezeného spojení. */
     public IReadOnlyList<RaptorJourney> SearchNext(
         IReadOnlyList<int> sources,
         IReadOnlyList<int> targets,
         int depTime,
         int count = 5)
     {
-        if (sources == null)
-            throw new ArgumentNullException(nameof(sources));
+        ArgumentNullException.ThrowIfNull(sources);
 
-        if (targets == null)
-            throw new ArgumentNullException(nameof(targets));
+        ArgumentNullException.ThrowIfNull(targets);
 
         if (count <= 0 || sources.Count == 0 || targets.Count == 0)
             return new List<RaptorJourney>();
 
-        List<RaptorJourney> kept = new List<RaptorJourney>();
+        List<RaptorJourney> kept = [];
         int time = depTime;
         int maxIterations = Math.Max(8, count * 6);
 
@@ -139,12 +136,12 @@ internal sealed class Raptor
                 AddNonDominated(kept, journey);
             }
 
-            // Pěšky je to rychleji než jakoukoli jízdou, nebo nic nejede.
+            // Pěšky je to rychleji než jakoukoli jízdou (nebo nic nejede).
             if (earliestDeparture == Inf)
                 break;
 
-            // Budoucí spojení přijedou nejdřív v čase 'fastest', takže spojení
-            // s dřívějším příjezdem už nikdo nevytlačí.
+            /*Budoucí spojení přijedou nejdřív v čase 'fastest', takže spojení
+             s dřívějším příjezdem už nikdo nevytlačí. */
             int settled = 0;
 
             foreach (RaptorJourney journey in kept)
@@ -221,11 +218,9 @@ internal sealed class Raptor
 
     private void ValidateEndpoints(IReadOnlyList<int> sources, IReadOnlyList<int> targets)
     {
-        if (sources == null)
-            throw new ArgumentNullException(nameof(sources));
+        ArgumentNullException.ThrowIfNull(sources);
 
-        if (targets == null)
-            throw new ArgumentNullException(nameof(targets));
+        ArgumentNullException.ThrowIfNull(targets);
 
         int stopCount = _timetable.StopCount;
 
@@ -282,7 +277,7 @@ internal sealed class Raptor
             {
                 int arrival = sourceLabel.Arrival + footpath.Seconds;
 
-                RaptorLeg leg = new RaptorLeg(
+                RaptorLeg leg = new(
                     RaptorLegType.Walk,
                     source,
                     footpath.To,
@@ -340,7 +335,7 @@ internal sealed class Raptor
 
                         if (arrival < state.Best[stop] && arrival < state.TargetBest)
                         {
-                            RaptorLeg leg = new RaptorLeg(
+                            RaptorLeg leg = new(
                                 RaptorLegType.Ride,
                                 route.Stops[boardPosition],
                                 stop,
@@ -351,7 +346,7 @@ internal sealed class Raptor
                                 boardPosition,
                                 i);
 
-                            RaptorLabel label = new RaptorLabel(
+                            RaptorLabel label = new(
                                 arrival,
                                 boardLabel.Rides + 1,
                                 boardLabel,
@@ -436,7 +431,7 @@ internal sealed class Raptor
             {
                 int arrival = parent.Arrival + footpath.Seconds;
 
-                RaptorLeg leg = new RaptorLeg(
+                RaptorLeg leg = new(
                     RaptorLegType.Walk,
                     stop,
                     footpath.To,
@@ -477,7 +472,7 @@ internal sealed class Raptor
 
     private static IReadOnlyList<RaptorJourney> BuildResult(RaptorState state, int depTime)
     {
-        List<RaptorJourney> result = new List<RaptorJourney>();
+        List<RaptorJourney> result = [];
 
         foreach (RaptorLabel? label in state.TargetByRide)
         {
@@ -502,7 +497,7 @@ internal sealed class Raptor
 
     private static RaptorJourney Reconstruct(RaptorLabel target, int depTime)
     {
-        List<RaptorLeg> legs = new List<RaptorLeg>();
+        List<RaptorLeg> legs = [];
 
         for (RaptorLabel? label = target; label != null; label = label.Parent)
         {
@@ -572,14 +567,14 @@ internal sealed class Raptor
     private static Footpath[][] BuildWalkClosure(Timetable timetable, int maxSeconds)
     {
         Footpath[][] closure = new Footpath[timetable.StopCount][];
-        Dictionary<int, int> distances = new Dictionary<int, int>();
-        PriorityQueue<int, int> queue = new PriorityQueue<int, int>();
+        Dictionary<int, int> distances = [];
+        PriorityQueue<int, int> queue = new();
 
         for (int source = 0; source < timetable.StopCount; source++)
         {
             if (timetable.Footpaths[source].Length == 0)
             {
-                closure[source] = new Footpath[0];
+                closure[source] = [];
                 continue;
             }
 
@@ -618,7 +613,7 @@ internal sealed class Raptor
 
             // Dictionary si pamatuje pořadí, v jakém byly zastávky nalezeny.
             // Na tomto pořadí závisí i pořadí zlepšování v algoritmu.
-            List<Footpath> result = new List<Footpath>();
+            List<Footpath> result = [];
 
             foreach (KeyValuePair<int, int> pair in distances)
             {
