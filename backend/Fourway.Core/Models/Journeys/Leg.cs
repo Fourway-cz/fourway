@@ -25,7 +25,7 @@ public sealed class Leg
     public IReadOnlyList<RouteIdsInfo> IdsInfos { get; }
 
     /// <summary>
-    /// Všechny zastávky spoje seřazené podle pořadí.
+    /// Zastávky úseku od nástupu po výstup seřazené podle pořadí.
     /// </summary>
     public IReadOnlyList<LegStop> Stops { get; }
 

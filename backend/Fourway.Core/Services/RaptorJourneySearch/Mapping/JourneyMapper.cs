@@ -48,19 +48,18 @@ internal sealed class JourneyMapper
                 " zastávek, ale GetStopTimes vrátil " + stopTimes.Count + ".");
         }
 
-        int last = route.Stops.Length - 1;
         List<LegStop> stops = [];
 
-        for (int i = 0; i <= last; i++)
+        // Jen úsek, který cestující opravdu jede: od nástupu po výstup.
+        for (int i = leg.BoardPos; i <= leg.AlightPos; i++)
         {
-            DateTime? arrival = null;
-            DateTime? departure = null;
+            DateTime? arrival = i == leg.BoardPos
+                ? null
+                : midnight.AddSeconds(trip.Arr[i]);
 
-            if (i > 0)
-                arrival = midnight.AddSeconds(trip.Arr[i]);
-
-            if (i < last)
-                departure = midnight.AddSeconds(trip.Dep[i]);
+            DateTime? departure = i == leg.AlightPos
+                ? null
+                : midnight.AddSeconds(trip.Dep[i]);
 
             stops.Add(new LegStop(
                 _lookup.GetStop(route.Stops[i]),
@@ -73,8 +72,8 @@ internal sealed class JourneyMapper
             _lookup.GetTrip(tripId),
             _lookup.GetRoute(tripId),
             _lookup.GetIdsInfos(tripId),
-            stops[leg.BoardPos].Stop,
-            stops[leg.AlightPos].Stop,
+            stops[0].Stop,
+            stops[^1].Stop,
             stops,
             midnight.AddSeconds(leg.Departure),
             midnight.AddSeconds(leg.Arrival));

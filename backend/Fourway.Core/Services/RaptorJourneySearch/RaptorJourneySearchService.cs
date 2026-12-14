@@ -47,11 +47,10 @@ public sealed class RaptorJourneySearchService : IJourneySearchService
         if (fromStop.Id == toStop.Id)
             return Task.FromResult<IReadOnlyCollection<Journey>>(new List<Journey>());
 
-        new List<Stop>().Add(fromStop);
+        List<Stop> fromStops = new() { fromStop };
+        List<Stop> toStops = new() { toStop };
 
-        new List<Stop>().Add(toStop);
-
-        return SearchAsync(new List<Stop>(), new List<Stop>(), departureTime, limit, ct);
+        return SearchAsync(fromStops, toStops, departureTime, limit, ct);
     }
 
     public async Task<IReadOnlyCollection<Journey>> SearchAsync(

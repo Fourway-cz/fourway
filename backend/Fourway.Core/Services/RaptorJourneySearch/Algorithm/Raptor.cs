@@ -5,7 +5,6 @@ namespace Fourway.Core.Services.RaptorJourneySearch.Algorithm;
 internal sealed class Raptor
 {
     private const int Inf = int.MaxValue;
-
     private readonly Timetable _timetable;
     private readonly RaptorOptions _options;
     private readonly int[] _transferSeconds;
