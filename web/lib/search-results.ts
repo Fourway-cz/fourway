@@ -85,10 +85,36 @@ export function formatDepartureTime(value: string, now: Date): string {
     const departure = new Date(value);
     if (Number.isNaN(departure.getTime())) return "—";
 
+    const difference = departure.getTime() - now.getTime();
     const departureDay = Date.UTC(departure.getFullYear(), departure.getMonth(), departure.getDate());
     const currentDay = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
     const dayDifference = (departureDay - currentDay) / 86_400_000;
     const time = departure.toLocaleTimeString("cs-CZ", {hour: "2-digit", minute: "2-digit"});
+
+    if (departure.getFullYear() === now.getFullYear()
+        && departure.getMonth() === now.getMonth()
+        && departure.getDate() === now.getDate()
+        && departure.getHours() === now.getHours()
+        && departure.getMinutes() === now.getMinutes()) {
+        return "nyní";
+    }
+
+    if (difference > 0 && difference < 60_000) {
+        return `za ${Math.ceil(difference / 1_000)} s`;
+    }
+
+    if (difference > 0 && difference < 10 * 60_000) {
+        const totalSeconds = Math.ceil(difference / 1_000);
+        const minutes = Math.floor(totalSeconds / 60);
+        const seconds = totalSeconds % 60;
+        return `za ${minutes} min ${seconds} s`;
+    }
+
+    if (difference < 0 && difference > -10 * 60_000) {
+        const minutes = Math.max(1, Math.floor(-difference / 60_000));
+        const minuteUnit = minutes === 1 ? "minutou" : "minutami";
+        return `před ${minutes} ${minuteUnit}`;
+    }
 
     if (dayDifference === 0) {
         const minutesUntilDeparture = Math.ceil((departure.getTime() - now.getTime()) / 60_000);
@@ -244,6 +270,7 @@ export function journeysToRouteCards(response: JourneysResponse, now: Date): Sea
                 type: "leg",
                 id: `leg-${journeyIndex}-${legIndex}`,
                 variant: "generic",
+                vehicleMode: leg.vehicle_mode,
                 label: leg.public_number?.trim() || leg.route_number || "—",
                 direction: terminalStop?.stop.name || "—",
                 departureTime: formatClockTime(departureStop?.departure_time ?? leg.departure_time),
@@ -261,6 +288,7 @@ export function journeysToRouteCards(response: JourneysResponse, now: Date): Sea
         return {
             id: `journey-${journeyIndex}`,
             title: formatDepartureTime(journey.departure_time, now),
+            departureDateTime: journey.departure_time,
             duration: formatDuration(journey.duration),
             date,
             segments,
