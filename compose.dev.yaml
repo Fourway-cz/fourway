@@ -36,7 +36,7 @@ services:
       - web-node-modules:/app/node_modules
       - web-next-cache:/app/.next
     env_file:
-      - path: ./web/.env.local
+      - path: ./.env.local
         required: false
     environment:
       - NEXT_TELEMETRY_DISABLED=1

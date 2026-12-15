@@ -35,7 +35,9 @@ public sealed class Login(SignInManager<User> signInManager)
         Summary(summary =>
         {
             summary.Summary = "Přihlášení";
-            summary.Description = "Přihlásí uživatele pomocí potvrzeného e-mailu a hesla.";
+            summary.Description =
+                "Přihlásí uživatele pomocí potvrzeného e-mailu a hesla. " +
+                "Příznak remember_me může prodloužit přihlášení.";
             summary.Response<AuthMessageResponse>(200, "Uživatel je přihlášen.");
             summary.Response<ErrorResponse>(401, "Přihlašovací údaje nejsou platné.");
         });
@@ -43,6 +45,8 @@ public sealed class Login(SignInManager<User> signInManager)
 
     public override async Task HandleAsync(LoginRequest request, CancellationToken cancellationToken)
     {
+        RememberMeSession.SetRequested(HttpContext, request.RememberMe);
+
         var result = await signInManager.PasswordSignInAsync(
             request.Email.Trim(),
             request.Password,

@@ -69,6 +69,11 @@ až po výslovném odeslání, nikoli při pouhém otevření odkazu. Identity �
 je připravené na budoucí externí poskytovatele, ale Google, Apple ani mobilní
 tokenové přihlašování zatím nejsou nakonfigurované.
 
+Přihlašovací požadavek může obsahovat `remember_me: true`. V takovém případě
+cookie přežije zavření prohlížeče, obnovuje se při aktivitě a vyprší po 30 dnech
+nečinnosti nebo nejpozději 90 dní od přihlášení. Bez tohoto příznaku zůstává
+cookie pouze pro aktuální relaci prohlížeče a její tiket platí nejvýše 8 hodin.
+
 Webové API požadavky používají same-origin autentizační cookie a antiforgery
 token. Klient token získává automaticky přes `web/lib/api.ts`; samotné
 autorizované endpointy musí být vždy chráněné také na backendu. Existující

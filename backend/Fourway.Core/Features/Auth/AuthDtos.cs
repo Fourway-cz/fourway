@@ -21,6 +21,8 @@ public sealed record LoginRequest
 
     [Required, MaxLength(128)]
     public required string Password { get; init; }
+
+    public bool RememberMe { get; init; }
 }
 
 /// <summary>Údaje pro opětovné zaslání potvrzovacího e-mailu.</summary>
