@@ -18,11 +18,25 @@ Vývojové prostředí API a PostgreSQL spustíte z kořene repozitáře:
 
 ```sh
 cp .env.local.example .env.local
-# Upravte .env.local a doplňte údaje SMTP serveru používaného pro vývoj.
+# Upravte .env.local: doplňte údaje SMTP serveru a vygenerujte sdílený API klíč
+# (např. openssl rand -base64 32) do ApiKey__Value i FOURWAY_API_KEY.
 docker compose -f compose.dev.yaml up --build
 ```
 
 Web je dostupný na http://localhost:3000, API je dostupné na http://localhost:8080 a PostgreSQL na portu `5432`. Backend posílá potvrzovací e-maily přes SMTP server nastavený v kořenovém `.env.local`; tento soubor není verzován. Mailovací server v compose neběží.
+
+### API klíč
+
+Všechny API endpointy (pod `/v1`) i Swagger vyžadují hlavičku `X-Api-Key`.
+Webový prohlížeč klíč nezná: požadavky na `/api/*` jdou přes serverovou
+proxy v Next.js (`web/app/api/[...path]/route.ts`), která klíč přidá až při
+přeposlání na backend. Veřejné endpointy tak zůstávají přístupné i
+nepřihlášeným návštěvníkům webu, zatímco chráněné endpointy dál vyžadují
+přihlašovací cookie.
+
+Přímé volání backendu (např. curl, Swagger nebo budoucí mobilní aplikace) musí
+hlavičku `X-Api-Key` posílat samo. Klíč v `.env.local` nebo v secret store
+musí mít alespoň 32 znaků, jinak API nenastartuje.
 
 Backend používá PostgreSQL s rozšířením PostGIS přes EF Core. Migrace se aplikují automaticky při startu API.
 
@@ -81,6 +95,7 @@ veřejné vyhledávací a health endpointy zůstávají anonymní.
 
 Pro produkční provoz nastavte minimálně:
 
+- `ApiKey__Value` na stejný tajný klíč jako `FOURWAY_API_KEY` webového serveru,
 - `Auth__PublicOrigin` na HTTPS origin webové aplikace,
 - `Email__Smtp__Host`, `Email__Smtp__Port`, `Email__Smtp__FromAddress`,
   volitelně `Email__Smtp__Username` a `Email__Smtp__Password`, a

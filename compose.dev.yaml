@@ -37,7 +37,7 @@ services:
       - web-next-cache:/app/.next
     env_file:
       - path: ./.env.local
-        required: false
+        required: true
     environment:
       - NEXT_TELEMETRY_DISABLED=1
       - FOURWAY_API_URL=http://server:8080

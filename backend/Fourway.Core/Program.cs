@@ -8,6 +8,7 @@ using Fourway.Core.Services;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddDatabase(builder.Configuration);
+builder.Services.AddApiKeyProtection(builder.Configuration);
 builder.Services.AddAuthenticationServices(builder.Configuration, builder.Environment);
 builder.Services.AddEmailDelivery(builder.Configuration, builder.Environment);
 builder.Services.AddJourneyServices();
@@ -26,6 +27,7 @@ if (!app.Environment.IsDevelopment())
 await app.InitializeDatabaseAsync();
 
 app.UseRouting();
+app.UseApiKeyProtection();
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
