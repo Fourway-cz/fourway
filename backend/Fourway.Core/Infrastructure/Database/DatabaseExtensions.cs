@@ -26,6 +26,11 @@ public static class DatabaseExtensions
         services.AddDbContext<AppDbContext>(
             options => ConfigureNpgsql(options, connectionString));
 
+        // Doménové služby mohou pracovat s obecným DbContextem; testy díky tomu
+        // nemusí stavět celý model s PostGIS sloupci.
+        services.AddScoped<DbContext>(provider =>
+            provider.GetRequiredService<AppDbContext>());
+
         return services;
     }
 

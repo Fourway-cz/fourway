@@ -79,24 +79,44 @@ V `appsettings.json` nejsou žádné databázové credentials.
 Backend používá ASP.NET Core Identity s e-mailem a heslem. Nový účet se může
 přihlásit až po potvrzení e-mailu. Ve vývojovém compose prostředí se používá SMTP
 server nakonfigurovaný v `.env.local`; potvrzovací formulář změní stav účtu
-až po výslovném odeslání, nikoli při pouhém otevření odkazu. Identity úložiště
-je připravené na budoucí externí poskytovatele, ale Google, Apple ani mobilní
-tokenové přihlašování zatím nejsou nakonfigurované.
+až po výslovném odeslání, nikoli při pouhém otevření odkazu.
+
+Webové přihlášení přes Google je volitelné a zapne se nastavením
+`Auth__Google__ClientId` a `Auth__Google__ClientSecret`. Callback jde přes
+webový origin a Next.js proxy:
+
+- vývoj: `http://localhost:3000/api/v1/auth/google/callback`,
+- produkce: `https://<web-origin>/api/v1/auth/google/callback`.
+
+Přesně tyto adresy se registrují v Google Cloud Console jako Authorized redirect
+URI. Google tokeny se neukládají a nepoužívají jako session Fourway; backend po
+ověření vydá stejnou HttpOnly cookie jako při heslovém přihlášení. Účet se při
+prvním Google přihlášení založí, pokud e-mail ještě nepatří jinému účtu.
+Automatické sloučení s existujícím účtem podle e-mailu se nedělá.
+
+Pro přímé volání API (curl, Swagger, budoucí klienti) zůstává potřeba
+`X-Api-Key`. Webový prohlížeč klíč nezná a Google callback proto nepoužívá
+`api.fourway.cz` přímo, ale veřejnou cestu přes Next.js proxy.
 
 Přihlašovací požadavek může obsahovat `remember_me: true`. V takovém případě
 cookie přežije zavření prohlížeče, obnovuje se při aktivitě a vyprší po 30 dnech
 nečinnosti nebo nejpozději 90 dní od přihlášení. Bez tohoto příznaku zůstává
 cookie pouze pro aktuální relaci prohlížeče a její tiket platí nejvýše 8 hodin.
+Stejná pravidla platí i pro Google přihlášení.
 
 Webové API požadavky používají same-origin autentizační cookie a antiforgery
 token. Klient token získává automaticky přes `web/lib/api.ts`; samotné
 autorizované endpointy musí být vždy chráněné také na backendu. Existující
-veřejné vyhledávací a health endpointy zůstávají anonymní.
+veřejné vyhledávací a health endpointy zůstávají anonymní. Technické helpers pro
+stav uživatele, odhlášení a sestavení Google start URL jsou ve `web/lib/auth.ts`.
 
 Pro produkční provoz nastavte minimálně:
 
 - `ApiKey__Value` na stejný tajný klíč jako `FOURWAY_API_KEY` webového serveru,
 - `Auth__PublicOrigin` na HTTPS origin webové aplikace,
+- `Auth__PublicApiPrefix` na `/api` (výchozí hodnota),
+- `Auth__Google__ClientId` a `Auth__Google__ClientSecret` z Google Cloud Console,
+  pokud má být Google přihlášení dostupné,
 - `Email__Smtp__Host`, `Email__Smtp__Port`, `Email__Smtp__FromAddress`,
   volitelně `Email__Smtp__Username` a `Email__Smtp__Password`, a
   `Email__Smtp__Security` na `StartTls` nebo `SslOnConnect`,
@@ -109,9 +129,8 @@ Pro produkční provoz nastavte minimálně:
   `ForwardedHeaders__KnownNetworks__0` pro skutečné důvěryhodné proxy, pokud
   před aplikací stojí reverse proxy.
 
-SMTP heslo a ostatní tajemství předávejte přes secret store/secret environment,
-nikoli v verzovaných konfiguračních souborech. `backend/Fourway.Core/Auth.http`
-obsahuje ruční příklady volání auth API.
+SMTP heslo, Google client secret a ostatní tajemství předávejte přes secret
+store/secret environment, nikoli v verzovaných konfiguračních souborech.
 
 ## Licence
 Ještě uvidíme

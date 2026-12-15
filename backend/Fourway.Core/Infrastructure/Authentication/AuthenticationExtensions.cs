@@ -1,6 +1,8 @@
 using System.Net;
 using System.Security.Cryptography.X509Certificates;
 using System.Threading.RateLimiting;
+using Fourway.Core.Infrastructure.Authentication.External;
+using Fourway.Core.Infrastructure.Authentication.Google;
 using Fourway.Core.Infrastructure.Database;
 using Fourway.Core.Models;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -23,8 +25,17 @@ public static class AuthenticationExtensions
             .Validate(options => Uri.TryCreate(options.PublicOrigin, UriKind.Absolute, out var origin)
                 && origin is { Query.Length: 0, Fragment.Length: 0, UserInfo.Length: 0 }
                 && origin.AbsolutePath == "/"
-                && (environment.IsDevelopment() || origin.Scheme == Uri.UriSchemeHttps),
-                "Auth:PublicOrigin must be an origin URL and use HTTPS outside development.")
+                && (environment.IsDevelopment() || origin.Scheme == Uri.UriSchemeHttps)
+                && options.HasValidPublicApiPrefix,
+                "Auth:PublicOrigin must be an origin URL and use HTTPS outside development; " +
+                "Auth:PublicApiPrefix must be a path such as /api.")
+            .ValidateOnStart();
+
+        services.AddOptions<GoogleAuthOptions>()
+            .Bind(configuration.GetSection(GoogleAuthOptions.SectionName))
+            .Validate(
+                options => options.IsValid,
+                "Auth:Google must specify both ClientId and ClientSecret, or neither.")
             .ValidateOnStart();
 
         services.AddIdentityCore<User>(options =>
@@ -49,13 +60,35 @@ public static class AuthenticationExtensions
         services.Configure<PasswordHasherOptions>(options =>
             options.IterationCount = 220_000);
 
-        services.AddAuthentication(options =>
+        var authOptions = configuration
+            .GetSection(AuthOptions.SectionName)
+            .Get<AuthOptions>() ?? new AuthOptions();
+
+        var authentication = services.AddAuthentication(options =>
             {
                 options.DefaultAuthenticateScheme = IdentityConstants.ApplicationScheme;
                 options.DefaultChallengeScheme = IdentityConstants.ApplicationScheme;
                 options.DefaultSignInScheme = IdentityConstants.ExternalScheme;
-            })
-            .AddIdentityCookies();
+            });
+
+        authentication.AddIdentityCookies();
+        authentication.AddFourwayGoogle(configuration, environment, authOptions);
+
+        services.ConfigureExternalCookie(options =>
+        {
+            options.Cookie.Name = "Fourway.External";
+            options.Cookie.HttpOnly = true;
+            options.Cookie.IsEssential = true;
+            options.Cookie.Path = "/";
+            options.Cookie.SameSite = SameSiteMode.Lax;
+            options.Cookie.SecurePolicy = environment.IsDevelopment()
+                ? CookieSecurePolicy.SameAsRequest
+                : CookieSecurePolicy.Always;
+            options.ExpireTimeSpan = TimeSpan.FromMinutes(10);
+            options.SlidingExpiration = false;
+        });
+
+        services.AddExternalIdentityServices();
 
         services.ConfigureApplicationCookie(options =>
         {
@@ -119,16 +152,17 @@ public static class AuthenticationExtensions
         services.AddRateLimiter(options =>
         {
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-            options.AddPolicy(RateLimitPolicies.Authentication, context =>
-                RateLimitPartition.GetFixedWindowLimiter(
-                    context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-                    _ => new FixedWindowRateLimiterOptions
-                    {
-                        PermitLimit = 20,
-                        Window = TimeSpan.FromMinutes(1),
-                        QueueLimit = 0,
-                        AutoReplenishment = true
-                    }));
+            options.AddPolicy(RateLimitPolicies.Authentication, AuthenticationPartition);
+
+            // OAuth callback zpracovává authentication middleware, ne FastEndpoints
+            // endpoint, takže nemůže mít vlastní metadata. Global limiter proto
+            // omezuje jen tuto cestu a ostatní požadavky nechává bez limitu.
+            options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(
+                context => context.Request.Path.Equals(
+                    new PathString(GoogleAuthDefaults.InternalCallbackPath),
+                    StringComparison.OrdinalIgnoreCase)
+                    ? AuthenticationPartition(context)
+                    : RateLimitPartition.GetNoLimiter("none"));
         });
 
         var dataProtection = services.AddDataProtection().SetApplicationName("Fourway");
@@ -196,13 +230,85 @@ public static class AuthenticationExtensions
 
         return services;
     }
+
+    private static RateLimitPartition<string> AuthenticationPartition(HttpContext context) =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 20,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+                AutoReplenishment = true
+            });
 }
 
 public sealed class AuthOptions
 {
     public const string SectionName = "Auth";
+    private const string DefaultPublicApiPrefix = "/api";
 
     public string PublicOrigin { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Prefix, pod kterým Next.js proxy vystavuje backendové API.
+    /// </summary>
+    public string PublicApiPrefix { get; set; } = DefaultPublicApiPrefix;
+
+    public bool HasValidPublicApiPrefix
+    {
+        get
+        {
+            if (string.IsNullOrWhiteSpace(PublicApiPrefix))
+            {
+                return true;
+            }
+
+            var value = PublicApiPrefix.Trim();
+            return value.StartsWith('/')
+                && !value.StartsWith("//", StringComparison.Ordinal)
+                && !value.Contains('\\')
+                && !value.Contains('?')
+                && !value.Contains('#')
+                && !value.Any(char.IsControl);
+        }
+    }
+
+    public string BuildWebUrl(string relativePath)
+    {
+        var path = relativePath.StartsWith('/')
+            ? relativePath
+            : $"/{relativePath}";
+
+        return $"{PublicOrigin.TrimEnd('/')}{path}";
+    }
+
+    public string BuildPublicApiUrl(string backendPath)
+    {
+        var prefix = NormalizePublicApiPrefix();
+        var path = backendPath.StartsWith('/')
+            ? backendPath
+            : $"/{backendPath}";
+
+        return BuildWebUrl($"{prefix}{path}");
+    }
+
+    private string NormalizePublicApiPrefix()
+    {
+        if (string.IsNullOrWhiteSpace(PublicApiPrefix))
+        {
+            return DefaultPublicApiPrefix;
+        }
+
+        var value = PublicApiPrefix.Trim();
+        if (!value.StartsWith('/'))
+        {
+            value = $"/{value}";
+        }
+
+        value = value.TrimEnd('/');
+        return value.Length == 0 ? string.Empty : value;
+    }
 }
 
 public static class RateLimitPolicies
