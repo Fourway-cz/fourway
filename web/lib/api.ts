@@ -55,11 +55,41 @@ async function readJson<T>(response: Response): Promise<T> {
     return response.json() as Promise<T>;
 }
 
+async function getAntiforgeryToken(signal?: AbortSignal): Promise<string> {
+    const response = await fetch("/api/v1/auth/antiforgery", {
+        credentials: "same-origin",
+        cache: "no-store",
+        signal,
+    });
+    const result = await readJson<{ request_token: string }>(response);
+    return result.request_token;
+}
+
+export async function apiRequest(path: string, init: RequestInit = {}): Promise<Response> {
+    if (!path.startsWith("/api/")) {
+        throw new Error("API požadavky musí používat relativní cestu /api/.");
+    }
+
+    const method = (init.method ?? "GET").toUpperCase();
+    const headers = new Headers(init.headers);
+
+    if (!["GET", "HEAD", "OPTIONS"].includes(method)) {
+        headers.set("X-CSRF-TOKEN", await getAntiforgeryToken(init.signal ?? undefined));
+    }
+
+    return fetch(path, {
+        ...init,
+        method,
+        headers,
+        credentials: "same-origin",
+    });
+}
+
 export async function searchStops(search: string, signal?: AbortSignal): Promise<StopResponse[]> {
     const params = new URLSearchParams({ Limit: "50" });
     if (search.trim()) params.set("Search", search.trim());
 
-    const response = await fetch(`/api/v1/stops?${params}`, { signal });
+    const response = await apiRequest(`/api/v1/stops?${params}`, { signal });
     return readJson<StopResponse[]>(response);
 }
 
@@ -76,6 +106,6 @@ export async function searchJourneys(
         Limit: "100",
     });
 
-    const response = await fetch(`/api/v1/journeys?${params}`, { signal });
+    const response = await apiRequest(`/api/v1/journeys?${params}`, { signal });
     return readJson<JourneysResponse>(response);
 }

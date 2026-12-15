@@ -17,10 +17,12 @@ fourway/
 Vývojové prostředí API a PostgreSQL spustíte z kořene repozitáře:
 
 ```sh
+cp .env.local.example .env.local
+# Upravte .env.local a doplňte údaje SMTP serveru používaného pro vývoj.
 docker compose -f compose.dev.yaml up --build
 ```
 
-Web je dostupný na http://localhost:3000, API je dostupné na http://localhost:8080 a PostgreSQL na portu `5432`.
+Web je dostupný na http://localhost:3000, API je dostupné na http://localhost:8080 a PostgreSQL na portu `5432`. Backend posílá potvrzovací e-maily přes SMTP server nastavený v kořenovém `.env.local`; tento soubor není verzován. Mailovací server v compose neběží.
 
 Backend používá PostgreSQL s rozšířením PostGIS přes EF Core. Migrace se aplikují automaticky při startu API.
 
@@ -57,6 +59,39 @@ dotnet ef migrations add NazevMigrace \
 V produkci se connection string předává pouze přes proměnnou prostředí
 `ConnectionStrings__DefaultConnection`, ideálně z tajného úložiště deploye.
 V `appsettings.json` nejsou žádné databázové credentials.
+
+### Účty a přihlašování
+
+Backend používá ASP.NET Core Identity s e-mailem a heslem. Nový účet se může
+přihlásit až po potvrzení e-mailu. Ve vývojovém compose prostředí se používá SMTP
+server nakonfigurovaný v `.env.local`; potvrzovací formulář změní stav účtu
+až po výslovném odeslání, nikoli při pouhém otevření odkazu. Identity úložiště
+je připravené na budoucí externí poskytovatele, ale Google, Apple ani mobilní
+tokenové přihlašování zatím nejsou nakonfigurované.
+
+Webové API požadavky používají same-origin autentizační cookie a antiforgery
+token. Klient token získává automaticky přes `web/lib/api.ts`; samotné
+autorizované endpointy musí být vždy chráněné také na backendu. Existující
+veřejné vyhledávací a health endpointy zůstávají anonymní.
+
+Pro produkční provoz nastavte minimálně:
+
+- `Auth__PublicOrigin` na HTTPS origin webové aplikace,
+- `Email__Smtp__Host`, `Email__Smtp__Port`, `Email__Smtp__FromAddress`,
+  volitelně `Email__Smtp__Username` a `Email__Smtp__Password`, a
+  `Email__Smtp__Security` na `StartTls` nebo `SslOnConnect`,
+- `DataProtection__KeysPath` na persistentní, přístupově omezené úložiště
+  klíčů Data Protection; v produkci tato cesta nesmí být dočasná. Produkce
+  navíc vyžaduje `DataProtection__CertificatePath` k PFX certifikátu a
+  `DataProtection__CertificatePassword` z tajného úložiště pro šifrování klíčů
+  v úložišti,
+- `ForwardedHeaders__KnownProxies__0` nebo
+  `ForwardedHeaders__KnownNetworks__0` pro skutečné důvěryhodné proxy, pokud
+  před aplikací stojí reverse proxy.
+
+SMTP heslo a ostatní tajemství předávejte přes secret store/secret environment,
+nikoli v verzovaných konfiguračních souborech. `backend/Fourway.Core/Auth.http`
+obsahuje ruční příklady volání auth API.
 
 ## Licence
 Ještě uvidíme

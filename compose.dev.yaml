@@ -4,16 +4,23 @@ services:
     ports:
       - "8080:8080"
     working_dir: /app
-    volumes:
-      - ./backend/Fourway.Core:/app
-      - nuget-cache:/root/.nuget/packages
-      - /app/obj
-      - /app/bin
+    env_file:
+      - path: ./.env.local
+        required: true
     environment:
       - ASPNETCORE_ENVIRONMENT=Development
       - ASPNETCORE_URLS=http://0.0.0.0:8080
       - DOTNET_USE_POLLING_FILE_WATCHER=1
       - ConnectionStrings__DefaultConnection=Host=database;Port=5432;Database=fourway_db;Username=postgres;Password=SuperSecurePassword;GSS Encryption Mode=Disable
+      - Auth__PublicOrigin=http://localhost:3000
+      - DataProtection__KeysPath=/var/lib/fourway/data-protection-keys
+      - ForwardedHeaders__KnownNetworks__0=172.16.0.0/12
+    volumes:
+      - ./backend/Fourway.Core:/app
+      - nuget-cache:/root/.nuget/packages
+      - /app/obj
+      - /app/bin
+      - data-protection-keys:/var/lib/fourway/data-protection-keys
     depends_on:
       database:
         condition: service_healthy
@@ -58,5 +65,6 @@ services:
 volumes:
   nuget-cache:
   postgres-data:
+  data-protection-keys:
   web-node-modules:
   web-next-cache:
