@@ -4,3 +4,5 @@
 xcuserdata/
 *.xcuserstate
 DerivedData/
+.env.local
+TEMP

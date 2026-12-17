@@ -105,6 +105,7 @@ public class GetDepartures : Endpoint<GetDeparturesRequest, GetDeparturesRespons
         var publicNumber = departure.Route.PublicNumber ?? idsInfo?.PublicNumber;
 
         return new DepartureResponse(
+            departure.Trip.Id,
             departure.DepartureTime,
             publicNumber ?? departure.Route.LicenseNumber,
             departure.Route.LicenseNumber,

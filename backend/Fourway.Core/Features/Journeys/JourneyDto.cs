@@ -10,6 +10,7 @@ public record JourneyResponse(
     IReadOnlyList<FullJourneyLegResponse> Legs);
 
 public record JourneyLegResponse(
+    Guid TripId,
     string RouteNumber,
     string LicenseNumber,
     string? PublicNumber,
@@ -21,6 +22,7 @@ public record JourneyLegResponse(
     TimeSpan Duration);
 
 public record FullJourneyLegResponse(
+    Guid TripId,
     string RouteNumber,
     string LicenseNumber,
     string? PublicNumber,
@@ -32,6 +34,7 @@ public record FullJourneyLegResponse(
     TimeSpan Duration,
     IReadOnlyList<JourneyLegStopResponse> Stops)
     : JourneyLegResponse(
+        TripId,
         RouteNumber,
         LicenseNumber,
         PublicNumber,

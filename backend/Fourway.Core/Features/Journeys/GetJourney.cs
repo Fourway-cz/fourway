@@ -127,6 +127,7 @@ public class GetJourneys : Endpoint<GetJourneysRequest, GetJourneysResponse>
         var publicNumber = leg.Route.PublicNumber ?? idsInfo?.PublicNumber;
 
         return new FullJourneyLegResponse(
+            leg.Trip.Id,
             publicNumber ?? leg.Route.LicenseNumber,
             leg.Route.LicenseNumber,
             publicNumber,

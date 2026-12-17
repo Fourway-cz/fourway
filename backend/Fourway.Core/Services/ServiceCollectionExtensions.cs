@@ -8,6 +8,7 @@ public static class ServiceCollectionExtensions
     {
         services.AddScoped<IJourneySearchService, SimpleJourneySearchService>();
         services.AddScoped<IDepartureService, SimpleDepartureService>();
+        services.AddScoped<ITripRouteService, TripRouteService>();
         services.AddRaptorJourneySearch();
         return services;
     }

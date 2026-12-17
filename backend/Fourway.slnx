@@ -1,5 +1,6 @@
 <Solution>
   <Project Path="Fourway.Core\Fourway.Core.csproj" />
+  <Project Path="Fourway.Core.Tests\Fourway.Core.Tests.csproj" />
   <Project Path="Fourway.Import\Fourway.Import.csproj" />
   <Project Path="Fourway.Import.Tests\Fourway.Import.Tests.csproj" />
 </Solution>

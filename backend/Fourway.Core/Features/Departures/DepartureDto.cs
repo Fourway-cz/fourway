@@ -4,6 +4,7 @@ using Fourway.Core.Models;
 namespace Fourway.Core.Features.Departures;
 
 public record DepartureResponse(
+    Guid TripId,
     DateTime DepartureTime,
     string RouteNumber,
     string LicenseNumber,
