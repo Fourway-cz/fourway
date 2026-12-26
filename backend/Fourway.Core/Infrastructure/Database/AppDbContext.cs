@@ -1,12 +1,15 @@
 using System.Reflection;
 using Fourway.Core.Models;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Npgsql.NameTranslation;
 using Route = Fourway.Core.Models.Route;
 
 namespace Fourway.Core.Infrastructure.Database;
 
-public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
+public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
+    : IdentityDbContext<User, IdentityRole<Guid>, Guid>(options)
 {
     private static readonly NpgsqlSnakeCaseNameTranslator NameTranslator = new();
 
@@ -31,6 +34,27 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+
+        modelBuilder.Entity<User>(entity =>
+        {
+            entity.ToTable("asp_net_users");
+            entity.HasIndex(user => user.NormalizedEmail)
+                .IsUnique()
+                .HasDatabaseName("ix_asp_net_users_normalized_email");
+        });
+
+        modelBuilder.Entity<IdentityRole<Guid>>(entity =>
+        {
+            entity.ToTable("asp_net_roles");
+            entity.HasIndex(role => role.NormalizedName)
+                .HasDatabaseName("ix_asp_net_roles_normalized_name");
+        });
+
+        modelBuilder.Entity<IdentityUserClaim<Guid>>().ToTable("asp_net_user_claims");
+        modelBuilder.Entity<IdentityUserLogin<Guid>>().ToTable("asp_net_user_logins");
+        modelBuilder.Entity<IdentityUserRole<Guid>>().ToTable("asp_net_user_roles");
+        modelBuilder.Entity<IdentityUserToken<Guid>>().ToTable("asp_net_user_tokens");
+        modelBuilder.Entity<IdentityRoleClaim<Guid>>().ToTable("asp_net_role_claims");
 
         modelBuilder.HasPostgresExtension("postgis");
         modelBuilder.HasPostgresExtension("unaccent");

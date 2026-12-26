@@ -1,5 +1,6 @@
 using System.Text;
 using FastEndpoints.Swagger;
+using Fourway.Core.Infrastructure.Authentication;
 using NJsonSchema;
 using NSwag;
 using NSwag.AspNetCore;
@@ -25,6 +26,17 @@ public static class OpenApiExtensions
                 settings.PostProcess = document =>
                 {
                     document.SchemaType = SchemaType.Swagger2;
+                    document.SecurityDefinitions["ApiKey"] = new OpenApiSecurityScheme
+                    {
+                        Type = OpenApiSecuritySchemeType.ApiKey,
+                        Name = ApiKeyMiddleware.HeaderName,
+                        In = OpenApiSecurityApiKeyLocation.Header,
+                        Description = "Sdílený klíč klienta API."
+                    };
+                    document.Security.Add(new OpenApiSecurityRequirement
+                    {
+                        ["ApiKey"] = []
+                    });
                     HoistParameterTypes(document);
                     CamelCaseQueryParameters(document);
                 };

@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using FastEndpoints;
 using Fourway.Core.Features.Common;
+using Fourway.Core.Infrastructure.Authentication;
 
 namespace Fourway.Core.Infrastructure.Endpoints;
 
@@ -17,6 +18,9 @@ public static class EndpointExtensions
     {
         return app.UseFastEndpoints(options =>
         {
+            options.Endpoints.Configurator = endpoint =>
+                endpoint.Policies(AuthorizationPolicies.Authenticated);
+
             options.Versioning.Prefix = "v";
             options.Versioning.PrependToRoute = true;
             options.Endpoints.ShortNames = true;
