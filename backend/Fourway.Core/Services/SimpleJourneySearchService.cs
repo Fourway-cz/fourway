@@ -30,8 +30,8 @@ public sealed class SimpleJourneySearchService(DbContext dbContext) : IJourneySe
             return [];
         }
 
-        // Časy ve StopTime jsou intervaly od půlnoce a mohou přesáhnout 24 hodin,
-        // takže spoj sříznutý do následujícího dne může patřit kalendáři předchozího dne.
+        /* Časy ve StopTime jsou intervaly od půlnoce a mohou přesáhnout 24 hodin,
+         takže spoj sříznutý do následujícího dne může patřit kalendáři předchozího dne. */
         var departureDate = DateOnly.FromDateTime(departureTime);
         var serviceDates = new[] { departureDate.AddDays(-1), departureDate };
 

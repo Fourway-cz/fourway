@@ -3,9 +3,11 @@
 import type {ReactNode} from "react";
 import ConnectionBadge from "@/components/connections/connection-badge";
 import {connectionVariants, type ConnectionVariant} from "@/components/connections/connection-variants";
+import type {VehicleMode} from "@/lib/api";
 
 export type RouteLegProps = {
     variant: ConnectionVariant;
+    vehicleMode: VehicleMode;
     label: string;
     direction: string;
     departureTime: string;
@@ -15,12 +17,12 @@ export type RouteLegProps = {
     icons?: ReactNode;
 };
 
-export default function RouteLeg({variant, label, direction, departureTime, arrivalTime, departure, arrival, icons}: RouteLegProps) {
+export default function RouteLeg({variant, vehicleMode, label, direction, departureTime, arrivalTime, departure, arrival, icons}: RouteLegProps) {
     const {lineClassName} = connectionVariants[variant];
     return (
         <div className="flex flex-col gap-2 font-medium">
             <div className="flex gap-2 items-center">
-                <ConnectionBadge variant={variant} label={label}/>
+                <ConnectionBadge variant={variant} vehicleMode={vehicleMode} label={label}/>
                 <span className="text-sm font-normal">směr {direction}</span>
                 {icons && <div className="flex gap-1 text-xl">{icons}</div>}
             </div>

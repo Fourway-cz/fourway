@@ -1,3 +1,8 @@
 .DS_Store
-/.env.local
-/TEMP/
+
+# Xcode
+xcuserdata/
+*.xcuserstate
+DerivedData/
+.env.local
+TEMP

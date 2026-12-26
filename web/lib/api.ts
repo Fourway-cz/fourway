@@ -27,11 +27,14 @@ export interface JourneyLegResponse {
     license_number: string;
     public_number: string | null;
     route_name: string;
+    vehicle_mode: VehicleMode;
     departure_time: string;
     arrival_time: string;
     duration: string;
     stops: JourneyLegStopResponse[];
 }
+
+export type VehicleMode = "bus" | "trolleybus" | "tram" | "train" | "metro" | "cableCar" | "ferry";
 
 export interface JourneyResponse {
     departure_time: string;

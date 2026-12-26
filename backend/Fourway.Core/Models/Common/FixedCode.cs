@@ -18,7 +18,6 @@ public enum FixedCode
     Weekdays = 1,
 
     /// <summary>
-    /// Neděle a svátky (JDF kód <c>2</c>, symbol <c>+</c>).
     /// </summary>
     /// <remarks>
     /// Používá se v <c>Spoje.txt</c> (PevnyKod1–10).
