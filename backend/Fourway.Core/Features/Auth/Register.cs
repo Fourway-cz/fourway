@@ -97,9 +97,9 @@ public sealed class Register(
     {
         var token = await userManager.GenerateEmailConfirmationTokenAsync(user);
         var encodedToken = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(token));
-        var origin = authOptions.Value.PublicOrigin.TrimEnd('/');
         var confirmationUrl =
-            $"{origin}/api/v1/auth/confirm-email?UserId={Uri.EscapeDataString(user.Id.ToString())}" +
+            authOptions.Value.BuildPublicApiUrl("/v1/auth/confirm-email") +
+            $"?UserId={Uri.EscapeDataString(user.Id.ToString())}" +
             $"&code={Uri.EscapeDataString(encodedToken)}";
         var safeConfirmationUrl = HtmlEncoder.Default.Encode(confirmationUrl);
 

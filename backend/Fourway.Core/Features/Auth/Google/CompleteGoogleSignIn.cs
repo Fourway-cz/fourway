@@ -33,8 +33,14 @@ public sealed class CompleteGoogleSignIn(
             summary.Summary = "Dokončení Google přihlášení";
             summary.Description =
                 "Zpracuje externí Google ticket a vydá webovou autentizační cookie " +
-                "nebo propojí Google účet s aktuálním uživatelem.";
-            summary.Response(302, "Přesměrování zpět do webové aplikace.");
+                "nebo propojí Google účet s aktuálním uživatelem. Při neúspěchu " +
+                "přesměruje prohlížeč na frontendovou cestu /prihlaseni?error=<kód> " +
+                "(google_cancelled, invalid_callback, google_error, provider_unavailable, " +
+                "account_exists, email_unverified, locked_out, link_not_available, " +
+                "link_conflict, email_mismatch, provider_already_linked).";
+            summary.Response(
+                302,
+                "Přesměrování zpět do webové aplikace, případně na /prihlaseni?error=<kód>.");
         });
     }
 

@@ -23,10 +23,13 @@ public sealed class StartGoogleSignIn(
             summary.Summary = "Přihlášení přes Google";
             summary.Description =
                 "Přesměruje prohlížeč na Google. Po návratu vytvoří nebo použije " +
-                "lokální účet a vydá webovou autentizační cookie.";
-            summary.Response(302, "Přesměrování na Google.");
+                "lokální účet a vydá webovou autentizační cookie. Pokud Google není " +
+                "nakonfigurované, přesměruje na frontendovou stránku " +
+                "/prihlaseni?error=provider_unavailable.";
+            summary.Response(
+                302,
+                "Přesměrování na Google, nebo na /prihlaseni?error=provider_unavailable.");
             summary.Response<ErrorResponse>(400, "Neplatná návratová adresa.");
-            summary.Response<ErrorResponse>(503, "Google přihlášení není nakonfigurované.");
         });
     }
 

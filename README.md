@@ -92,7 +92,22 @@ Přesně tyto adresy se registrují v Google Cloud Console jako Authorized redir
 URI. Google tokeny se neukládají a nepoužívají jako session Fourway; backend po
 ověření vydá stejnou HttpOnly cookie jako při heslovém přihlášení. Účet se při
 prvním Google přihlášení založí, pokud e-mail ještě nepatří jinému účtu.
-Automatické sloučení s existujícím účtem podle e-mailu se nedělá.
+Automatické sloučení s existujícím účtem podle e-mailu se nedělá. OAuth souhlas
+žádá scope `openid`, `email` a `profile` (jméno se ukládá jako zobrazované
+jméno poskytovatele).
+
+Při zrušení nebo chybě OAuth toku backend přesměruje prohlížeč na frontendovou
+cestu `/prihlaseni?error=<kód>`. Webová stránka `/prihlaseni` zatím v repozitáři
+není a musí ji obsloužit frontend; kódy jsou `google_cancelled`,
+`invalid_callback`, `google_error`, `provider_unavailable`, `account_exists`,
+`email_unverified`, `locked_out`, `link_not_available`, `link_conflict`,
+`email_mismatch` a `provider_already_linked`. Stejný seznam je popsán ve
+Swaggeru u Google endpointů.
+
+Explicitní propojení Google účtu s přihlášeným lokálním účtem začíná
+požadavkem `POST /api/v1/auth/google/link` s CSRF hlavičkou. Endpoint vrací
+`200` a JSON `{ "redirect_url": "<url>" }`; na vrácenou URL musí prohlížeč přejít
+plnohodnotnou navigací (`window.location.assign`), nikoli přes `fetch`.
 
 Pro přímé volání API (curl, Swagger, budoucí klienti) zůstává potřeba
 `X-Api-Key`. Webový prohlížeč klíč nezná a Google callback proto nepoužívá
@@ -127,7 +142,9 @@ Pro produkční provoz nastavte minimálně:
   v úložišti,
 - `ForwardedHeaders__KnownProxies__0` nebo
   `ForwardedHeaders__KnownNetworks__0` pro skutečné důvěryhodné proxy, pokud
-  před aplikací stojí reverse proxy.
+  před aplikací stojí reverse proxy. Pozor: Next.js proxy aktuálně přeposílá
+  klientskou hlavičku `X-Forwarded-For`, takže bez důvěryhodné reverzní proxy,
+  která ji přepíše, lze obejít rate limit přihlašovacích endpointů.
 
 SMTP heslo, Google client secret a ostatní tajemství předávejte přes secret
 store/secret environment, nikoli v verzovaných konfiguračních souborech.

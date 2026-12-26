@@ -160,7 +160,13 @@ public sealed class ServicePattern
 
     private static bool IsOddWeekFromAnchor(DateOnly date, DateOnly anchor)
     {
-        var weeks = (date.DayNumber - anchor.DayNumber) / 7;
+        var weeks = (StartOfWeek(date).DayNumber - StartOfWeek(anchor).DayNumber) / 7;
         return weeks % 2 == 0;
+    }
+
+    private static DateOnly StartOfWeek(DateOnly date)
+    {
+        var daysSinceMonday = ((int)date.DayOfWeek + 6) % 7;
+        return date.AddDays(-daysSinceMonday);
     }
 }

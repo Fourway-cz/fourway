@@ -1,6 +1,6 @@
-using Fourway.Core.Infrastructure.Database;
 using Fourway.Core.Models;
 using Microsoft.EntityFrameworkCore;
+using Route = Fourway.Core.Models.Route;
 
 namespace Fourway.Core.Services;
 
@@ -13,7 +13,7 @@ namespace Fourway.Core.Services;
 /// Stejně jako <see cref="SimpleJourneySearchService"/> počítá s časy, které
 /// mohou přesáhnout 24 hodin, takže kontroluje i kalendář předchozího dne.
 /// </remarks>
-public sealed class SimpleDepartureService(AppDbContext dbContext) : IDepartureService
+public sealed class SimpleDepartureService(DbContext dbContext) : IDepartureService
 {
     /// <inheritdoc />
     public async Task<IReadOnlyCollection<Departure>> SearchAsync(
@@ -29,7 +29,7 @@ public sealed class SimpleDepartureService(AppDbContext dbContext) : IDepartureS
         var departureDate = DateOnly.FromDateTime(departureTime);
         var serviceDates = new[] { departureDate.AddDays(-1), departureDate };
 
-        var stopTimes = await dbContext.StopTimes
+        var stopTimes = await dbContext.Set<StopTime>()
             .Where(st => st.StopId == stop.Id &&
                          st.StopKind == StopKind.Stops &&
                          st.DepartureTime != null)
@@ -42,12 +42,12 @@ public sealed class SimpleDepartureService(AppDbContext dbContext) : IDepartureS
 
         var tripIds = stopTimes.Select(st => st.TripId).Distinct().ToArray();
 
-        var trips = await dbContext.Trips
+        var trips = await dbContext.Set<Trip>()
             .Where(t => tripIds.Contains(t.Id))
             .ToListAsync(ct);
 
         var serviceIds = trips.Select(t => t.ServiceId).Distinct().ToArray();
-        var services = await dbContext.Services
+        var services = await dbContext.Set<Service>()
             .Where(s => serviceIds.Contains(s.Id))
             .Include(s => s.Patterns)
             .Include(s => s.Exceptions)
@@ -55,12 +55,12 @@ public sealed class SimpleDepartureService(AppDbContext dbContext) : IDepartureS
         var serviceById = services.ToDictionary(s => s.Id);
 
         var routeIds = trips.Select(t => t.RouteId).Distinct().ToArray();
-        var routes = await dbContext.Routes
+        var routes = await dbContext.Set<Route>()
             .Where(r => routeIds.Contains(r.Id))
             .ToListAsync(ct);
         var routeById = routes.ToDictionary(r => r.Id);
 
-        var routeIdsInfos = await dbContext.RouteIdsInfos
+        var routeIdsInfos = await dbContext.Set<RouteIdsInfo>()
             .Where(i => routeIds.Contains(i.RouteId))
             .ToListAsync(ct);
         var idsInfosByRoute = routeIdsInfos
@@ -115,7 +115,7 @@ public sealed class SimpleDepartureService(AppDbContext dbContext) : IDepartureS
 
         // Cílová zastávka je poslední zastávka spoje podle pořadí.
         var matchedTripIds = departures.Select(d => d.Trip.Id).Distinct().ToArray();
-        var terminusStopIds = (await dbContext.StopTimes
+        var terminusStopIds = (await dbContext.Set<StopTime>()
                 .Where(st => matchedTripIds.Contains(st.TripId))
                 .ToListAsync(ct))
             .GroupBy(st => st.TripId)
@@ -124,7 +124,7 @@ public sealed class SimpleDepartureService(AppDbContext dbContext) : IDepartureS
                 g => g.OrderByDescending(st => st.StopSequence).First().StopId);
 
         var destinationIds = terminusStopIds.Values.Distinct().ToArray();
-        var destinationStops = await dbContext.Stops
+        var destinationStops = await dbContext.Set<Stop>()
             .Where(s => destinationIds.Contains(s.Id))
             .ToListAsync(ct);
         var destinationById = destinationStops.ToDictionary(s => s.Id);

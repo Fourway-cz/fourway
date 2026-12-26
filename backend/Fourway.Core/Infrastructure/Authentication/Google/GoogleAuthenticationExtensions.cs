@@ -39,6 +39,7 @@ public static class GoogleAuthenticationExtensions
                 options.Scope.Clear();
                 options.Scope.Add("openid");
                 options.Scope.Add("email");
+                options.Scope.Add("profile");
 
                 options.CorrelationCookie.Name = GoogleAuthDefaults.CorrelationCookieName;
                 options.CorrelationCookie.Path = "/";
