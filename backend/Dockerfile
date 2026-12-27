@@ -20,6 +20,9 @@ RUN dotnet publish "./Fourway.Core/Fourway.Core.csproj" -c $BUILD_CONFIGURATION 
 FROM base AS final
 USER root
 RUN apt-get update && apt-get install -y --no-install-recommends libgeos-dev libgssapi-krb5-2 && rm -rf /var/lib/apt/lists/*
+RUN mkdir -p /var/lib/fourway/data-protection-keys \
+    && chown -R $APP_UID:$APP_UID /var/lib/fourway \
+    && chmod 700 /var/lib/fourway/data-protection-keys
 USER $APP_UID
 WORKDIR /app
 COPY --from=publish /app/publish .
