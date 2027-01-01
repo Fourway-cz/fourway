@@ -9,21 +9,23 @@ fourway/
 ├── backend/
 │   ├── Fourway.Core/    # API
 │   └── Fourway.Import/  # import jízdních řádů
-└── compose.dev.yaml     # vývojové prostředí API a PostgreSQL
+└── compose.dev.yaml     # vývojové prostředí API, PostgreSQL a Redis
 ```
 
 ## Spuštění vývojového prostředí
 
-Vývojové prostředí API a PostgreSQL spustíte z kořene repozitáře:
+Vývojové prostředí API, PostgreSQL a Redis spustíte z kořene repozitáře:
 
 ```sh
 cp .env.local.example .env.local
+cp .env.backend.local.example .env.backend.local
 # Upravte .env.local: doplňte údaje SMTP serveru a vygenerujte sdílený API klíč
 # (např. openssl rand -base64 32) do ApiKey__Value i FOURWAY_API_KEY.
+# V .env.backend.local nastavte Golemio/PID token, pokud chcete načítat realtime vozidla.
 docker compose -f compose.dev.yaml up --build
 ```
 
-Web je dostupný na http://localhost:3000, API je dostupné na http://localhost:8080 a PostgreSQL na portu `5432`. Backend posílá potvrzovací e-maily přes SMTP server nastavený v kořenovém `.env.local`; tento soubor není verzován. Mailovací server v compose neběží.
+Web je dostupný na http://localhost:3000, API je dostupné na http://localhost:8080, PostgreSQL na portu `5432` a Redis na portu `6379`. Backend posílá potvrzovací e-maily přes SMTP server nastavený v kořenovém `.env.local`; tento soubor není verzován. Mailovací server v compose neběží.
 
 ### API klíč
 
@@ -37,6 +39,22 @@ přihlašovací cookie.
 Přímé volání backendu (např. curl, Swagger nebo budoucí mobilní aplikace) musí
 hlavičku `X-Api-Key` posílat samo. Klíč v `.env.local` nebo v secret store
 musí mít alespoň 32 znaků, jinak API nenastartuje.
+
+### Realtime vozidla
+
+Backend sdílí jeden PID GTFS-Realtime feed pro všechny klienty. Poskytovatel se
+obnovuje zhruba každých 20 sekund, normalizovaný snapshot se ukládá do Redis a
+klienti ho dostávají přes SSE:
+
+```
+GET /api/v1/realtime/vehicles/stream?boundingBox=north,west,south,east
+```
+
+Endpoint nevyžaduje Fourway přihlášení, ale přímé volání backendu stále potřebuje
+`X-Api-Key`. Server bounding box rozšíří o 10 % jeho šířky a výšky na každou
+stranu. První i aktualizované události se jmenují `snapshot`; `heartbeat`
+události jen udržují spojení. Při výpadku PID se posílá poslední snapshot se
+stavem `stale`.
 
 Backend používá PostgreSQL s rozšířením PostGIS přes EF Core. Migrace se aplikují automaticky při startu API.
 
@@ -52,9 +70,12 @@ Model PostGIS používá `NetTopologySuite`, souřadnice se ukládají jako
 `Point(longitude, latitude)` v SRID 4326.
 
 ### Dev prostředí
-Connection string je nastavený v `compose.dev.yaml` jako proměnná prostředí
-`ConnectionStrings__DefaultConnection`. Při běhu mimo Docker je potřeba stejnou
-proměnnou nastavit ručně, například:
+Connection stringy jsou v Compose nastavené jako proměnné prostředí
+`ConnectionStrings__DefaultConnection` a `ConnectionStrings__Redis`. Při běhu mimo
+Docker je potřeba obě proměnné nastavit ručně; PID realtime navíc používá
+`RealtimeData__Pid__AccessToken` a volitelný interval
+`RealtimeData__Pid__PollingIntervalSeconds` (výchozí 20 sekund). Bez PID tokenu
+API běží, ale realtime polling se nezapne.
 
 ```
 dotnet run --project backend/Fourway.Core
@@ -70,9 +91,11 @@ dotnet ef migrations add NazevMigrace \
 ```
 
 ### Produkce
-V produkci se connection string předává pouze přes proměnnou prostředí
-`ConnectionStrings__DefaultConnection`, ideálně z tajného úložiště deploye.
-V `appsettings.json` nejsou žádné databázové credentials.
+V produkci se PostgreSQL a Redis connection stringy předávají pouze přes
+proměnné prostředí `ConnectionStrings__DefaultConnection` a
+`ConnectionStrings__Redis`, ideálně z tajného úložiště deploye. PID token patří
+do `RealtimeData__Pid__AccessToken` pouze v backendové službě. V `appsettings.json`
+nejsou žádné databázové credentials ani provider tokeny.
 
 ### Účty a přihlašování
 

@@ -7,10 +7,13 @@ services:
     env_file:
       - path: ./.env.local
         required: true
+      - path: ./.env.backend.local
+        required: true
     environment:
       - ASPNETCORE_ENVIRONMENT=Development
       - ASPNETCORE_URLS=http://0.0.0.0:8080
       - DOTNET_USE_POLLING_FILE_WATCHER=1
+      - ConnectionStrings__Redis=redis:6379
       - ConnectionStrings__DefaultConnection=Host=database;Port=5432;Database=fourway_db;Username=postgres;Password=SuperSecurePassword;GSS Encryption Mode=Disable
       - Auth__PublicOrigin=http://localhost:3000
       - DataProtection__KeysPath=/var/lib/fourway/data-protection-keys
@@ -23,6 +26,8 @@ services:
       - data-protection-keys:/var/lib/fourway/data-protection-keys
     depends_on:
       database:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     command: dotnet watch run --no-hot-reload --non-interactive --no-launch-profile
 
@@ -58,6 +63,16 @@ services:
       - postgres-data:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d fourway_db"]
+      interval: 3s
+      timeout: 3s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
       interval: 3s
       timeout: 3s
       retries: 5
